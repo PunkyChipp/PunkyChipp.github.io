@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squishy Tracker</title>
+<!-- Visitor counts (private dashboard: punky.goatcounter.com). Skips localhost. -->
+<script data-goatcounter="https://punky.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #ffffff; --surface-2: #f1f1ee; --border: #e3e3df; --grid: #ececea;
+  --text: #191919; --text-2: #666666; --accent: #257de0; --bar: #9dc8f7;
+  --up: #008a17; --down: #c62a2b; --warn: #a35f00;
+  --gold: #b8860b; --silver: #7a7f87; --bronze: #a0612b;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --surface-2: #202020; --border: #2c2c2c; --grid: #262626;
+    --text: #efefef; --text-2: #9c9c9c; --accent: #338ced; --bar: #1b64be;
+    --up: #0aac23; --down: #eb6263; --warn: #f2a600;
+    --gold: #e0b43a; --silver: #b5bac2; --bronze: #d08a52;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111111; --surface: #191919; --surface-2: #202020; --border: #2c2c2c; --grid: #262626;
+  --text: #efefef; --text-2: #9c9c9c; --accent: #338ced; --bar: #1b64be;
+  --up: #0aac23; --down: #eb6263; --warn: #f2a600;
+  --gold: #e0b43a; --silver: #b5bac2; --bronze: #d08a52;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+.muted { color: var(--text-2); }
+.num { font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.explain { font-size: 13px; color: var(--text-2); margin: 4px 0 12px; max-width: 75ch; }
+.scroll { overflow-x: auto; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; }
+.top .sub { color: var(--text-2); font-size: 13px; }
+.top .right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); }
+select, input, button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+button { cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.err { color: var(--down); }
+
+/* headline numbers */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.kpi .l { font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.kpi .v { font-size: 28px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.kpi .s { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+
+/* podium */
+.podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pod { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--c); border-radius: 12px; padding: 12px 14px; }
+.pod .place { font-size: 12px; font-weight: 700; color: var(--c); letter-spacing: .05em; }
+.pod .name { font-size: 20px; font-weight: 700; }
+.pod .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 6px; }
+.pod .line { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+th { font-size: 12px; font-weight: 600; color: var(--text-2); position: sticky; top: 0; background: var(--surface); }
+th.sort { cursor: pointer; user-select: none; }
+th.sorted::after { content: " \2193"; }
+th.l, td.l { text-align: left; }
+tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+tr.focus td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.stack .main { font-weight: 650; }
+.stack .subl { font-size: 11.5px; color: var(--text-2); }
+.bar { display: block; height: 3px; border-radius: 2px; background: var(--grid); width: 110px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--bar); border-radius: 2px; }
+.rank { font-weight: 700; }
+.medal { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
+.m1 { background: var(--gold); } .m2 { background: var(--silver); } .m3 { background: var(--bronze); }
+.mv { font-size: 11.5px; margin-left: 4px; font-weight: 600; }
+.mv.up { color: var(--up); } .mv.down { color: var(--down); }
+.who { display: flex; align-items: center; gap: 8px; }
+.who img, .who .noimg { width: 28px; height: 28px; border-radius: 50%; background: var(--grid); flex: none; }
+.who .n { font-weight: 600; }
+.who small { display: block; color: var(--text-2); font-size: 11.5px; line-height: 1.2; }
+.pill { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; border-radius: 4px; padding: 1px 5px; margin-left: 5px; vertical-align: 1px; border: 1px solid currentColor; }
+.pill.off { color: var(--down); }
+.pill.hold { color: var(--warn); }
+.pill.new { color: var(--text-2); font-weight: 600; }
+.pass { font-size: 11.5px; color: var(--warn); }
+.hold-t { font-size: 11.5px; color: var(--text-2); }
+.away-t { font-size: 11.5px; color: var(--up); }
+.tag { font-size: 11px; color: var(--text-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.sm { display: none; }
+.more { font-size: 12px; color: var(--text-2); margin-top: 8px; }
+.row-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.row-ctrl input { flex: 1; min-width: 150px; max-width: 260px; }
+
+/* leaderboards */
+.boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.board { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.board h3 { font-size: 13.5px; margin: 0; }
+.board p { font-size: 11.5px; color: var(--text-2); margin: 2px 0 8px; }
+.board ol { list-style: none; margin: 0; padding: 0; }
+.board.open ol { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.board .bh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.board .bsort { white-space: nowrap; flex: none; }
+.board .bsort, .board .bmore { font-size: 11.5px; padding: 2px 8px; border-radius: 6px; background: var(--surface); color: var(--text-2); }
+.board .bmore { display: block; width: 100%; margin-top: 8px; }
+.board .r { width: auto; min-width: 18px; }
+.board li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--grid); font-size: 13px; }
+.board li:first-child { border-top: 0; }
+.board .r { width: 18px; color: var(--text-2); font-weight: 700; font-size: 12px; }
+.board .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .val { font-weight: 650; font-variant-numeric: tabular-nums; }
+.board .empty { color: var(--text-2); font-size: 12px; }
+
+/* offline tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .l { font-size: 12px; color: var(--text-2); }
+.tile .s { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+
+/* chart */
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; height: 240px; }
+#chart .axis { fill: var(--text-2); font-size: 11px; }
+#chart .gridline { stroke: var(--grid); }
+#tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); margin-top: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
+@media (max-width: 640px) {
+  .o { display: none; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi .v { font-size: 21px; }
+  .kpi .s { font-size: 11.5px; }
+  .bar { width: 70px; }
+  .top .right { margin-left: 0; }
+  td.wrap { white-space: normal; min-width: 120px; }
+  .who img, .who .noimg { display: none; }
+  .pill { margin-left: 0; margin-right: 4px; }
+  th, td { padding: 7px 5px; }
+  .stack .subl { white-space: normal; max-width: 96px; text-align: right; }
+  td .tag { display: none; }
+  .mv { display: block; margin-left: 0; }
+  .full { display: none; }
+  .sm { display: inline !important; }
+  td.wrap { min-width: 96px; }
+  .who .n { word-break: break-word; }
+  .pass, .hold-t { white-space: normal; display: block; max-width: 72px; margin-left: auto; text-align: right; }
+}
+/* player profile */
+a.plink { color: inherit; text-decoration: none; cursor: pointer; }
+a.plink:hover .n, a.plink:hover { text-decoration: underline; }
+#profile { position: fixed; inset: 0; z-index: 20; display: none; }
+#profile.on { display: block; }
+#profile .shade { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+#profile .sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(760px, 100%); overflow-y: auto;
+  background: var(--bg); border-left: 1px solid var(--border); padding: 18px 16px 40px; }
+#profile .ph { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+#profile .ph img, #profile .ph .noimg { width: 52px; height: 52px; border-radius: 50%; background: var(--grid); flex: none; }
+#profile .ph h2 { font-size: 20px; }
+#profile .ph .sub { color: var(--text-2); font-size: 13px; }
+#profile .close { margin-left: auto; font-size: 18px; line-height: 1; padding: 6px 11px; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pgrid .kpi .v { font-size: 22px; }
+.conf { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 6px; border: 1px solid currentColor; vertical-align: 2px; }
+.conf.good, .conf.checked { color: var(--up); } .conf.rough { color: var(--warn); } .conf.guess { color: var(--down); }
+.range { position: relative; height: 8px; background: var(--grid); border-radius: 4px; margin: 10px 0 4px; }
+.range i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 4px; }
+.range b { position: absolute; top: -3px; width: 3px; height: 14px; background: var(--accent); border-radius: 2px; }
+.tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; font-size: 12.5px; text-align: center; }
+.tiers div { border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+.tiers b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.crafts { font-size: 13px; }
+.crafts td { padding: 4px 6px; }
+.wchart { position: relative; }
+.wchart svg { display: block; width: 100%; height: 240px; touch-action: pan-y; }
+.wchart .axis { fill: var(--text-2); font-size: 11px; }
+.wchart .gridline { stroke: var(--grid); }
+.wtip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wsum { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--text-2); margin: 0 0 8px; }
+.wsum b { color: var(--text); font-variant-numeric: tabular-nums; }
+#pchart { position: relative; }
+#pchart svg { display: block; width: 100%; height: 230px; }
+#pchart .axis { fill: var(--text-2); font-size: 11px; }
+#pchart .gridline { stroke: var(--grid); }
+#ptip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  display: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+details.how { font-size: 13px; color: var(--text-2); }
+details.how summary { cursor: pointer; color: var(--text); font-weight: 600; }
+details.how p { max-width: 75ch; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Squishy Tracker</h1>
+    <span class="sub" id="battle"></span>
+    <div class="right">
+      <label for="focus">Your clan</label>
+      <select id="focus" aria-label="Your clan"></select>
+      <label for="paceWin">Pace over</label>
+      <select id="paceWin" aria-label="Average pace over" title="Pace, catch-up times and projections use the average over this long">
+        <option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option>
+        <option value="12">12 hours</option><option value="24">24 hours</option>
+      </select>
+      <span id="status">loading…</span>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="podium" id="podium"></div>
+
+  <section class="card">
+    <div class="card-head"><h2>Clan race</h2><span class="muted" style="font-size:12.5px">ranked by true points</span></div>
+    <div class="scroll"><table id="clans"></table></div>
+    <div class="row-ctrl" style="margin:10px 0 0"><button id="allClans" hidden></button></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Gap to the leader</h2><span class="muted" style="font-size:12.5px">true points, top 3</span></div>
+    <div id="chart"><svg id="svg" role="img" aria-label="True-points gap to the leading clan over time"></svg><div id="tip"></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Players</h2><div class="row-ctrl" style="margin:0" id="pmode" role="group" aria-label="Rank players by"></div><span class="muted" style="font-size:12.5px" id="pcount"></span></div>
+    <div class="row-ctrl" id="ptabs"></div>
+    <div class="scroll"><table id="players"></table></div>
+    <div class="more" id="more"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Leaderboards</h2>
+      <div class="row-ctrl" style="margin:0" id="lbscope"></div></div>
+    <div class="boards" id="boards"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Offline time</h2></div>
+    <p class="explain">Offline = no points for 10+ minutes; the whole pause counts. Time when the data itself was missing isn't counted against anyone.</p>
+    <div class="tiles" id="offTiles"></div>
+    <div class="scroll"><table id="offClans"></table></div>
+    <div class="row-ctrl" style="margin:10px 0 0"><button id="allOff" hidden></button></div>
+  </section>
+
+  <div id="profile" role="dialog" aria-modal="true" aria-label="Player profile">
+    <div class="shade"></div>
+    <div class="sheet" id="psheet"></div>
+  </div>
+
+  <details class="how card">
+    <summary>How "true points" work</summary>
+    <p>Sitting in the breakable zone earns points slowly and drops boxes. Crafting those boxes pays out in a lump later,
+      so live boards under-count anyone who hasn't crafted lately. A full craft pays about <b id="k">1.2</b>× the points
+      earned since the last craft, so <b>true points = live points + points still in boxes</b>.</p>
+    <p>UN0, SOPU and C0LD are tracked minute by minute ("modelled"). Other top-200 clans are checked every couple of
+      minutes ("sampled"). Clans with only a total are "estimated" from how much the modelled clans keep in boxes
+      (~<b id="bh">?</b>h of output). Players marked <span class="pill new">NEW</span> were first seen mid-battle and
+      haven't crafted since, so their box estimate is a typical guess until they do.</p>
+    <p>"Passes in" assumes everyone keeps their pace (true points per hour averaged over the "Pace over" window at the top, 6 hours unless you change it). "Projected" is where they'd finish at that pace.</p>
+  </details>
+</main>
+<script>
+/* ---------- formatting ---------- */
+const fmt = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
+const short = n => { if (n == null) return "–"; const a = Math.abs(n), s = n < 0 ? "−" : "";
+  return s + (a >= 1e9 ? (a / 1e9).toFixed(2) + "B" : a >= 1e6 ? (a / 1e6).toFixed(2) + "M" : a >= 1e4 ? (a / 1e3).toFixed(1) + "k" : a >= 1e3 ? (a / 1e3).toFixed(2) + "k" : String(Math.round(a))); };
+const plus = n => n == null ? "–" : (n > 0 ? "+" : "") + short(n);
+const dur = s => {  // round to whole minutes (or hours past a day) first, so "22h 60m" can't happen
+  if (s == null) return "–";
+  if (s < 60) return "<1m";
+  const m = Math.round(s / 60);
+  if (m < 60) return m + "m";
+  if (m < 1440) return Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+  const h = Math.round(s / 3600);
+  return Math.floor(h / 24) + "d" + (h % 24 ? " " + (h % 24) + "h" : "");
+};
+const hrs = h => h == null ? "–" : dur(h * 3600);
+const pct = (a, b) => b > 0 ? (100 * a / b).toFixed(1) + "%" : "–";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const move = (live, tru, board = "the live board") => { const d = live - tru; return d > 0 ? `<span class="mv up" title="${d} places higher than ${board}">▲${d}</span>` : d < 0 ? `<span class="mv down" title="${-d} places lower than ${board}">▼${-d}</span>` : ""; };
+const medal = r => r <= 3 ? `<span class="medal m${r}">${r}</span>` : `<span class="rank">${r}</span>`;
+const bar = (v, max) => `<span class="bar"><i style="width:${max > 0 ? Math.max(2, 100 * v / max) : 0}%"></i></span>`;
+const avatar = p => p.avatar ? `<img src="${esc(p.avatar)}" alt="" loading="lazy">` : `<span class="noimg"></span>`;
+function store(k, v) { try { if (v === undefined) return localStorage.getItem("sq_" + k); localStorage.setItem("sq_" + k, v); } catch { return null; } }
+
+/* "passes in" between neighbours: gap and closing speed (points/hour) */
+function passText(gap, myRate, aboveRate, leftH, sdA, sdB) {
+  if (gap == null) return "";
+  if (sdA != null && sdB != null && gap < 1.65 * Math.hypot(sdA, sdB))
+    return `<span class="hold-t" title="The gap is smaller than how sure we can be about their boxes (about ±${short(1.65 * Math.hypot(sdA, sdB))}), so either could really be ahead">too close to call</span>`;
+  const closing = (myRate ?? 0) - (aboveRate ?? 0);
+  if (closing <= 0) return `<span class="hold-t">holding</span>`;
+  const h = gap / closing;
+  if (leftH != null && h > leftH) return `<span class="hold-t" title="closing, but not fast enough to pass before the battle ends">not in time</span>`;
+  return `<span class="pass">passes in ${hrs(h)}</span>`;
+}
+
+/* ---------- state ---------- */
+let pmode = store("pmode") === "live" ? "live" : "true";  // players table: true or live points
+let S = null, focus = store("focus") || "UN0", ptab = store("ptab") || null, query = "", psort = pmode,
+    showAllClans = false, showAllOff = false, lbScope = store("lb") || "top3";
+const leftH = () => S.battle_end ? Math.max(0, (S.battle_end - S.updated) / 3600) : null;
+
+/* Pace window: pace, catch-up and projections from the average over the
+   chosen number of hours (the tracker sends each one). */
+let paceH = ["1", "3", "6", "12", "24"].includes(store("pace")) ? store("pace") : "6";
+function applyPace() {
+  const L = leftH();
+  const pick = o => o.rates && o.rates[paceH] !== undefined ? o.rates[paceH] : o.rates?.["6"];
+  for (const c of S.clans) {
+    if (!c.rates) continue;
+    c.rate = pick(c);
+    c.projected = L != null && c.rate != null ? Math.round(c.true + Math.max(0, c.rate) * L) : null;
+  }
+  for (const p of S.players) {
+    if (!p.rates) continue;
+    p.true_ph = pick(p);
+    p.projected = L != null && p.true_ph != null ? Math.round(p.true + Math.max(0, p.true_ph) * L) : null;
+  }
+  if (L != null) {
+    const ranked = S.clans.filter(c => c.projected != null).sort((a, b) => b.projected - a.projected);
+    S.clans.forEach(c => { c.projected_rank = null; });
+    ranked.forEach((c, i) => { c.projected_rank = i + 1; });
+  }
+}
+
+/* Where data comes from.  On GitHub Pages, live.json points at the tracker's
+   data branch through GitHub's file API, which has new data within about a
+   minute (Pages itself only updates every ~10).  That API allows 60 requests an
+   hour per viewer, but checks that find nothing new don't count, so polling
+   every 30s is fine; if the limit is hit, use the Pages copy for a while. */
+let liveUrl = null, liveConfigChecked = false, liveBackoffUntil = 0, lastTag = "";
+async function fetchState() {
+  if (!liveConfigChecked) {
+    liveConfigChecked = true;
+    try { const r = await fetch("live.json", { cache: "no-cache" }); if (r.ok) liveUrl = (await r.json()).state || null; } catch {}
+  }
+  if (liveUrl && Date.now() > liveBackoffUntil) {
+    try {
+      const r = await fetch(liveUrl, { cache: "no-cache", headers: { Accept: "application/vnd.github.raw+json" } });
+      if (r.ok) return r;
+      if (r.status === 403 || r.status === 429) liveBackoffUntil = Date.now() + 10 * 60000;
+    } catch {}
+  }
+  return fetch("state.json", { cache: "no-cache" });
+}
+/* Data files are scrambled for the public site (squishy_tracker/protect.py
+   does the reverse; the two must change together).  Plain JSON (the local
+   tracker) passes straight through. */
+async function unpack(r) {
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 0x7B || b[0] === 0x5B) return JSON.parse(new TextDecoder().decode(b));
+  let x = (0x5C9E13A7 ^ (b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24)) >>> 0 || 1;
+  const d = b.slice(4);
+  for (let i = 0; i < d.length; i++) {
+    x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0;
+    d[i] ^= x & 0xFF;
+  }
+  let text;
+  try {
+    const s = new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate"));
+    text = await new Response(s).text();
+  } catch {  /* older browsers (e.g. iOS before 16.4) have no DecompressionStream */
+    const { unzlibSync } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js");
+    text = new TextDecoder().decode(unzlibSync(d));
+  }
+  return JSON.parse(text);
+}
+const fnv = s => { let h = 0x811C9DC5; for (const c of new TextEncoder().encode(s)) h = Math.imul(h ^ c, 0x01000193) >>> 0; return h; };
+const HIDDEN = new Set([1863524708, 2952733044, 1900695715]);  /* protect.MARKER_HASHES */
+function dropMarkers(s) {
+  if (Array.isArray(s.players)) s.players = s.players.filter(p => !HIDDEN.has(fnv(String(p.uid))));
+  return s;
+}
+
+async function load() {
+  const st = document.getElementById("status");
+  try {
+    const r = await fetchState();
+    const tag = (r.headers.get("ETag") || "") + r.url;
+    if (S && tag && tag === lastTag) return;  // nothing new since last time
+    const s = dropMarkers(await unpack(r));
+    if (!s.ready) { st.textContent = "warming up…"; return; }
+    lastTag = tag; S = s; st.className = "";
+    applyPace();
+    render();
+  } catch (e) {
+    st.textContent = "update failed, retrying (" + (e && e.message || e) + ")"; st.className = "err";
+    if (!S && ++loadFails === 2) reloadIfStale();
+  }
+}
+/* A tab opened before the page changed keeps running old code that may not
+   read the current data; if loading keeps failing and the page on the server
+   differs from this one, reload it (at most once every 10 minutes). */
+let loadFails = 0;
+async function reloadIfStale() {
+  try {
+    const last = +sessionStorage.getItem("staleReload") || 0;
+    if (Date.now() - last < 600000) return;
+    const now = await (await fetch(location.pathname, { cache: "no-cache" })).text();
+    if (!now.includes("PAGE_REV " + PAGE_REV)) {
+      sessionStorage.setItem("staleReload", Date.now());
+      location.reload();
+    }
+  } catch {}
+}
+const PAGE_REV = "2026-12-05a";  /* PAGE_REV 2026-12-01b — bump when the data format changes */
+
+function render() {
+  const t = new Date(S.updated * 1000);
+  document.getElementById("status").textContent = "data from " + t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  document.getElementById("battle").textContent = S.battle || "";
+  document.getElementById("k").textContent = S.k;
+  document.getElementById("bh").textContent = S.bank_hours;
+  const fsel = document.getElementById("focus");
+  const opts = S.clans.slice(0, 50).map(c => c.clan);
+  if (!opts.includes(focus)) focus = opts.includes("UN0") ? "UN0" : opts[0];
+  if (fsel.dataset.k !== opts.join()) {
+    fsel.dataset.k = opts.join();
+    fsel.innerHTML = opts.map(c => `<option ${c === focus ? "selected" : ""}>${esc(c)}</option>`).join("");
+  }
+  fsel.value = focus;
+  fsel.onchange = () => { focus = fsel.value; store("focus", focus); render(); };
+  const psel = document.getElementById("paceWin");
+  psel.value = paceH;
+  psel.onchange = () => { paceH = psel.value; store("pace", paceH); applyPace(); render(); };
+  renderKpis(); renderPodium(); renderClans(); renderChart(); renderPlayers(); renderBoards(); renderOffline();
+  openFromHash();  // opens a profile link, or refreshes the open profile
+}
+
+/* ---------- headline numbers ---------- */
+function renderKpis() {
+  const C = S.clans, i = C.findIndex(c => c.clan === focus), me = C[i], L = leftH();
+  if (!me) return;
+  const other = i === 0 ? C[1] : C[i - 1];
+  let gapL, gapV, gapS;
+  if (i === 0 && other) {
+    gapL = `Lead over ${esc(other.clan)}`; gapV = plus(me.true - other.true);
+    const closing = other.rate - me.rate;
+    gapS = closing > 0 ? (L != null && (me.true - other.true) / closing > L ? `${esc(other.clan)} is closing, but not fast enough` : `${esc(other.clan)} catches up in ${hrs((me.true - other.true) / closing)}`) : `${esc(other.clan)} isn't closing in`;
+  } else if (other) {
+    gapL = `Behind ${esc(other.clan)}`; gapV = short(other.true - me.true);
+    gapS = passText(other.true - me.true, me.rate, other.rate, L).replace(/<[^>]+>/g, "");
+  }
+  const pr = me.projected_rank;
+  const tiles = [
+    [`${esc(focus)} true points`, short(me.true), `#${me.true_rank} true · #${me.live_rank} on the live board`],
+    gapL ? [gapL, gapV, gapS] : null,
+    ["Still in boxes", short(me.uncrafted), `${pct(me.uncrafted, me.true)} of ${esc(focus)}'s true points`],
+    ["Pace", short(me.rate) + "/h", `last hour ${plus(me.gain_1h)}`],
+    L != null ? ["Time left", dur(L * 3600), pr ? `on pace to finish #${pr} with ${short(me.projected)}` : ""] : null,
+  ].filter(Boolean);
+  document.getElementById("kpis").innerHTML = tiles.map(([l, v, s]) =>
+    `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+}
+
+function renderPodium() {
+  const C = S.clans.slice(0, 3), cols = ["var(--gold)", "var(--silver)", "var(--bronze)"], names = ["1ST", "2ND", "3RD"];
+  document.getElementById("podium").innerHTML = C.map((c, i) => {
+    const next = S.clans[i + 1];
+    return `<div class="pod" style="--c:${cols[i]}">
+      <div class="place">${names[i]}${c.live_rank !== c.true_rank ? ` <span class="muted" style="font-weight:500">· #${c.live_rank} live</span>` : ""}</div>
+      <div class="name">${esc(c.clan)}</div>
+      <div class="big">${short(c.true)}</div>
+      <div class="line"><span>live ${short(c.live)} · ${short(c.uncrafted)} in boxes</span></div>
+      <div class="line"><span>${short(c.rate)}/hour</span><span>${next ? plus(c.true - next.true) + " ahead" : ""}</span></div>
+    </div>`; }).join("");
+}
+
+/* ---------- clan race ---------- */
+function renderClans() {
+  const L = leftH(), C = S.clans, shown = showAllClans ? C : C.slice(0, 25), max = C[0]?.true || 1;
+  const rows = shown.map((c, i) => {
+    const above = C[c.true_rank - 2];
+    return `<tr class="${c.clan === focus ? "focus" : ""}">
+      <td class="l">${medal(c.true_rank)}${move(c.live_rank, c.true_rank)}</td>
+      <td class="l"><b>${esc(c.clan)}</b>${c.kind !== "modelled" ? `<span class="tag" title="${c.kind === "sampled" ? "checked every couple of minutes" : "only a clan total is known; boxes estimated"}">${c.kind}</span>` : ""}</td>
+      <td><span class="stack"><span class="main">${short(c.true)}</span>${bar(c.true, max)}<span class="subl">live ${short(c.live)} · ${short(c.uncrafted)} in boxes</span></span></td>
+      <td class="o"><span class="stack"><span>${plus(c.gain_1h)}</span><span class="subl">${short(c.rate)}/h pace</span></span></td>
+      <td><span class="stack"><span>${above ? short(c.gap_above) : "–"}</span>${above ? passText(c.gap_above, c.rate, above.rate, L) : `<span class="hold-t">leader</span>`}</span></td>
+      <td class="o"><span class="stack"><span>${short(c.projected)}</span><span class="subl">${c.projected_rank ? "#" + c.projected_rank + " at the end" : ""}</span></span></td>
+      <td class="o">${c.members ? `${c.online}/${c.members}` : "–"}</td>
+    </tr>`; }).join("");
+  document.getElementById("clans").innerHTML = `<thead><tr><th class="l">#</th><th class="l">Clan</th><th>True points</th>
+    <th class="o">Last hour</th><th>Gap above</th><th class="o">Projected</th><th class="o" title="members online now">Online</th></tr></thead><tbody>${rows}</tbody>`;
+  const btn = document.getElementById("allClans");
+  btn.hidden = C.length <= 25;
+  btn.textContent = showAllClans ? "Show top 25" : `Show all ${C.length} clans`;
+  btn.onclick = () => { showAllClans = !showAllClans; renderClans(); };
+}
+
+/* ---------- players ---------- */
+function playerTabs() {
+  const withP = new Set(S.players.map(p => p.clan));
+  const top = S.clans.map(c => c.clan).filter(c => withP.has(c));
+  if (!ptab || (ptab !== "All" && !withP.has(ptab))) ptab = withP.has(focus) ? focus : top[0];
+  const quick = top.slice(0, 3);
+  if (!quick.includes(focus) && withP.has(focus)) quick.push(focus);
+  const el = document.getElementById("ptabs");
+  if (el.contains(document.activeElement)) return;
+  el.innerHTML = quick.map(c => `<button data-c="${esc(c)}" aria-pressed="${c === ptab}">${esc(c)}</button>`).join("") +
+    `<button data-c="All" aria-pressed="${ptab === "All"}">Everyone</button>` +
+    `<select id="pclan" aria-label="Other clan"><option value="">Other clan…</option>${top.filter(c => !quick.includes(c)).map(c =>
+      `<option ${c === ptab ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>` +
+    `<input id="q" placeholder="Search player" value="${esc(query)}">`;
+  el.querySelectorAll("button").forEach(b => b.onclick = () => { ptab = b.dataset.c; store("ptab", ptab); renderPlayers(); });
+  el.querySelector("#pclan").onchange = e => { if (e.target.value) { ptab = e.target.value; store("ptab", ptab); renderPlayers(); } };
+  el.querySelector("#q").oninput = e => { query = e.target.value.toLowerCase(); drawPlayers(); };
+}
+function renderPlayers() { playerTabs(); drawPlayers(); }
+
+const pcols = K => [
+  [K, "#"], ["name", "Player"], [K, K === "true" ? "True points" : "Live points"], ["true_ph", "Pace"], ["gap", "Gap above"],
+  ["gain_1h", "Last hour"], ["projected", "Projected"],
+];
+function modeButtons() {
+  const el = document.getElementById("pmode");
+  el.innerHTML = [["true", "True points", "Live points plus points still in boxes"], ["live", "Live points", "What the in-game board shows"]]
+    .map(([k, l, t]) => `<button data-k="${k}" title="${t}" aria-pressed="${k === pmode}">${l}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => {
+    if (psort === pmode) psort = b.dataset.k;
+    pmode = b.dataset.k; store("pmode", pmode); drawPlayers();
+  });
+}
+function drawPlayers() {
+  modeButtons();
+  const L = leftH(), all = ptab === "All", K = pmode, other = K === "true" ? "live" : "true";
+  let rows = S.players.filter(p => all || p.clan === ptab).sort((a, b) => b[K] - a[K]);
+  // the other board's place, for the ▲▼ arrows
+  const otherRank = new Map([...rows].sort((a, b) => b[other] - a[other]).map((p, i) => [p, i + 1]));
+  rows.forEach((p, i) => { p._r = i + 1; p._lr = otherRank.get(p); p._above = rows[i - 1]; });
+  rows.forEach(p => { p.gap = p._above ? p._above[K] - p[K] : null; });
+  if (query) rows = rows.filter(p => (p.name + " " + (p.handle || "") + " " + p.uid).toLowerCase().includes(query));
+  if (psort !== K) rows = [...rows].sort((a, b) => psort === "name" ? a.name.localeCompare(b.name)
+    : psort === "gap" ? (a.gap ?? -1) - (b.gap ?? -1) : (b[psort] ?? -1e18) - (a[psort] ?? -1e18));
+  const total = rows.length, LIMIT = 250, max = Math.max(1, ...rows.map(p => p[K]));
+  rows = rows.slice(0, LIMIT);
+  const body = rows.map(p => {
+    const tags = (p.online ? "" : `<span class="pill off">OFFLINE ${dur(p.away_s)}</span>`) +
+      (p.uncrafted > 150000 ? `<span class="pill hold" title="${fmt(p.uncrafted)} points still in boxes">HOLDING ${short(p.uncrafted)}</span>` : "") +
+      (p.known ? "" : `<span class="pill new" title="First seen mid-battle; box estimate is a guess until their next craft">NEW</span>`);
+    const sub = [p.handle && p.handle !== p.name ? "@" + esc(p.handle) : "", all ? esc(p.clan) : "", `#${p.true_rank} overall`].filter(Boolean).join(" · ");
+    const craft = p.last_craft_ago == null ? "no craft seen yet" : `craft ${dur(p.last_craft_ago)} ago`;
+    return `<tr>
+      <td class="l">${medal(p._r)}${move(p._lr, p._r, K === "true" ? "the live board" : "on true points")}</td>
+      <td class="l wrap"><div class="who">${avatar(p)}<div><a class="plink" href="${plink(p)}"><span class="n">${esc(p.name)}</span></a> ${tags}<small>${sub}</small></div></div></td>
+      <td><span class="stack"><span class="main"><span class="full">${fmt(p[K])}</span><span class="sm">${short(p[K])}</span></span>${bar(p[K], max)}<span class="subl" title="${p.boxes ? "Estimated boxes held: " + p.boxes.map((n, i) => `T${i + 1} ${fmt(n)}`).join(", ") : ""}">${K === "true" ? `live ${short(p.live)}` : `true ${short(p.true)}`} · ${short(p.uncrafted)} in boxes</span></span></td>
+      <td class="o"><span class="stack"><span>${p.true_ph != null ? short(p.true_ph) + "/h" : "–"}</span><span class="subl">${craft}</span></span></td>
+      <td><span class="stack"><span>${p.gap != null ? short(p.gap) : "–"}</span>${!p._above ? `<span class="hold-t">top</span>` : K === "true" ? passText(p.gap, p.true_ph, p._above.true_ph, L, p.box_sd, p._above.box_sd) : ""}</span></td>
+      <td class="o">${plus(p.gain_1h)}</td>
+      <td class="o">${short(p.projected)}</td>
+    </tr>`; }).join("");
+  const head = pcols(K).map(([k, l], i) => `<th class="sort ${i < 2 ? "l" : ""} ${[3, 5, 6].includes(i) ? "o" : ""} ${(k === psort && (i !== 0 || psort === K) && !(i === 2 && psort === K)) ? "sorted" : ""}" data-k="${k}">${l}</th>`).join("");
+  const t = document.getElementById("players");
+  t.innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
+  t.querySelectorAll("th").forEach(th => th.onclick = () => { psort = th.dataset.k; drawPlayers(); });
+  document.getElementById("pcount").textContent = all ? `${total.toLocaleString()} players in ${new Set(S.players.map(p => p.clan)).size} clans` : `${esc(ptab)} · ${total} members`;
+  document.getElementById("more").textContent = total > LIMIT ? `Showing ${LIMIT} of ${total.toLocaleString()}. Search or pick a clan to see the rest.` : "";
+}
+
+/* ---------- leaderboards ---------- */
+const updown = v => v > 0 ? "▲" + v : v < 0 ? "▼" + -v : "0";
+const BOARDS = [
+  ["True points", "Live points + points still in boxes", p => p.true, fmt],
+  ["Live points", "What the in-game board shows", p => p.live, fmt],
+  ["Most points in boxes", "Biggest crafts still to come", p => p.uncrafted, short],
+  ["Hidden climbers", "Places higher (▲) or lower (▼) on true points than on the live board", p => p.live_rank - p.true_rank, updown],
+  ["Fastest last hour", "Live points gained in the last 60 minutes", p => p.gain_1h, plus],
+  ["Most gained today", "Live points gained in the last 24 hours", p => p.gain_24h, plus],
+  ["Best pace", "True points per hour, over the pace window", p => p.true_ph, v => short(v) + "/h"],
+  ["Fastest farmers", "Passive points per hour while in the zone", p => p.passive_ph, v => short(v) + "/h"],
+  ["Biggest single craft", "Largest one-off craft payout seen", p => p.max_craft, short],
+  ["Most crafts", "Craft payouts seen this battle", p => p.crafts, fmt],
+  ["Longest online streak", "Farming without a 10-minute break", p => p.online ? p.streak_s : null, dur],
+  ["Most time offline", "Total time without points", p => p.offline_s, dur],
+  ["Longest single break", "Longest stretch without points", p => p.longest_off, dur],
+  ["Away right now", "Offline the longest at the moment", p => p.online ? null : p.away_s, dur],
+];
+const CLAN_BOARDS = [
+  ["Clans gaining fastest", "Live points in the last hour", c => c.gain_1h, plus],
+  ["Clans holding the most", "Points still in boxes", c => c.uncrafted, short],
+  ["Biggest climbers (projected)", "Places gained (▲) or lost (▼) by the end at current pace", c => c.projected_rank ? c.true_rank - c.projected_rank : null, updown],
+];
+const boardAsc = {}, boardOpen = {};  // per board: sort lowest-first? showing everyone?
+function renderBoards() {
+  // Filters: the top 3 together, each of them alone, or every tracked clan.
+  if (lbScope === "focus") lbScope = "top3";
+  const opts = [["top3", "Top 3 together"], ...S.tracked.map(c => [c, c]), ["all", "All clans"]];
+  if (!opts.some(([k]) => k === lbScope)) lbScope = "top3";
+  const sc = document.getElementById("lbscope");
+  sc.innerHTML = opts.map(([k, l]) => `<button data-k="${esc(k)}" aria-pressed="${k === lbScope}">${esc(l)}</button>`).join("");
+  sc.querySelectorAll("button").forEach(b => b.onclick = () => { lbScope = b.dataset.k; store("lb", lbScope); renderBoards(); });
+
+  const single = lbScope !== "top3" && lbScope !== "all";
+  const pool = S.players.filter(p => lbScope === "all" || (lbScope === "top3" ? S.tracked.includes(p.clan) : p.clan === lbScope));
+  const clanPool = single ? [] : S.clans.filter(c => lbScope === "all" || S.tracked.includes(c.clan));
+
+  const board = (title, desc, rows, label, show) => {
+    const asc = !!boardAsc[title], open = !!boardOpen[title];
+    const sorted = rows.filter(([, v]) => v != null).sort((a, b) => asc ? a[1] - b[1] : b[1] - a[1]);
+    const shown = open ? sorted : sorted.slice(0, 5);
+    const items = shown.map(([x, v], i) => `<li><span class="r">${i + 1}</span><span class="nm">${label(x)}</span><span class="val">${show(v)}</span></li>`)
+      .join("") || `<li class="empty">Not enough data yet</li>`;
+    return `<div class="board ${open ? "open" : ""}" data-b="${esc(title)}">
+      <div class="bh"><h3>${title}</h3>
+        <button class="bsort" title="Flip the order" aria-label="Sort ${asc ? "highest" : "lowest"} first">${asc ? "↑ lowest" : "↓ highest"}</button></div>
+      <p>${desc}</p><ol>${items}</ol>
+      ${sorted.length > 5 ? `<button class="bmore">${open ? "Show top 5" : `Show all ${sorted.length}`}</button>` : ""}</div>`;
+  };
+  const html = BOARDS.map(([title, desc, f, show]) => board(title, desc, pool.map(p => [p, f(p)]),
+    p => `<a class="plink" href="${plink(p)}">${esc(p.name)}</a>${single ? "" : `<span class="tag">${esc(p.clan)}</span>`}`, show));
+  if (!single) CLAN_BOARDS.forEach(([title, desc, f, show]) =>
+    html.push(board(title, desc, clanPool.map(c => [c, f(c)]), c => `<b>${esc(c.clan)}</b>`, show)));
+  const el = document.getElementById("boards");
+  const scrolls = {};  // keep an expanded list where it was across the 30s refresh
+  el.querySelectorAll(".board.open").forEach(b => scrolls[b.dataset.b] = b.querySelector("ol").scrollTop);
+  el.innerHTML = html.join("");
+  el.querySelectorAll(".board.open").forEach(b => { if (scrolls[b.dataset.b]) b.querySelector("ol").scrollTop = scrolls[b.dataset.b]; });
+  el.querySelectorAll(".board").forEach(b => {
+    const t = b.dataset.b;
+    b.querySelector(".bsort").onclick = () => { boardAsc[t] = !boardAsc[t]; renderBoards(); };
+    const more = b.querySelector(".bmore");
+    if (more) more.onclick = () => { boardOpen[t] = !boardOpen[t]; renderBoards(); };
+  });
+}
+
+/* ---------- offline ---------- */
+function offStats(ps) {
+  const off = ps.reduce((a, p) => a + p.offline_s, 0), tracked = ps.reduce((a, p) => a + p.tracked_s, 0);
+  const worst = ps.reduce((w, p) => !w || p.offline_s > w.offline_s ? p : w, null);
+  return { n: ps.length, online: ps.filter(p => p.online).length, off, tracked, avg: ps.length ? off / ps.length : 0, worst };
+}
+function renderOffline() {
+  const byClan = {};
+  S.players.forEach(p => (byClan[p.clan] ||= []).push(p));
+  const top = offStats(S.players.filter(p => S.tracked.includes(p.clan)));
+  document.getElementById("offTiles").innerHTML = [
+    ["Online now", `${top.online}/${top.n}`, `across ${S.tracked.map(esc).join(", ")}`],
+    ["Total offline", dur(top.off), `${pct(top.off, top.tracked)} of all player-time`],
+    ["Average per player", dur(top.avg), "top 3 clans"],
+    ["Most offline", top.worst ? dur(top.worst.offline_s) : "–", top.worst ? `${esc(top.worst.name)} (${esc(top.worst.clan)})` : ""],
+  ].map(([l, v, s]) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  const order = S.clans.map(c => c.clan).filter(c => byClan[c]);
+  const rest = order.filter(c => !S.tracked.includes(c));
+  const shown = [...S.tracked.filter(c => byClan[c]), ...(showAllOff ? rest : [])];
+  const rows = shown.map(c => { const st = offStats(byClan[c]); return `<tr class="${c === focus ? "focus" : ""}">
+    <td class="l"><b>${esc(c)}</b></td><td>${st.online}/${st.n}</td><td>${dur(st.off)}</td><td class="o">${dur(st.avg)}</td><td>${pct(st.off, st.tracked)}</td>
+    <td class="l o">${st.worst ? `${esc(st.worst.name)} <span class="muted">${dur(st.worst.offline_s)}</span>` : "–"}</td></tr>`; }).join("");
+  document.getElementById("offClans").innerHTML = `<thead><tr><th class="l">Clan</th><th>Online now</th><th>Total offline</th>
+    <th class="o">Avg per member</th><th>% of time</th><th class="l o">Most offline</th></tr></thead><tbody>${rows}</tbody>`;
+  const btn = document.getElementById("allOff");
+  btn.hidden = !rest.length;
+  btn.textContent = showAllOff ? "Show top 3 only" : `Show ${rest.length} more clans`;
+  btn.onclick = () => { showAllOff = !showAllOff; renderOffline(); };
+}
+
+/* ---------- chart ---------- */
+function renderChart() {
+  const svg = document.getElementById("svg"), tip = document.getElementById("tip");
+  const H = S.history.filter(h => Object.keys(h.clans).length);
+  const clans = S.tracked.slice(0, 3);
+  const colors = ["var(--s1)", "var(--s2)", "var(--s3)"];
+  document.getElementById("legend").innerHTML = clans.map((c, i) => `<span><i style="background:${colors[i]}"></i>${esc(c)}</span>`).join("");
+  if (H.length < 2) { svg.innerHTML = ""; return; }
+  const W = svg.clientWidth || 800, Ht = 240, m = { l: 56, r: 48, t: 10, b: 24 };
+  const t0 = H[0].t, t1 = H[H.length - 1].t, lastH = H[H.length - 1];
+  const leader = clans.filter(c => lastH.clans[c]).sort((a, b) => lastH.clans[b][1] - lastH.clans[a][1])[0];
+  const gap = (h, c) => h.clans[c] && h.clans[leader] ? h.clans[c][1] - h.clans[leader][1] : null;
+  let vmin = 0, vmax = 0;
+  H.forEach(h => clans.forEach(c => { const v = gap(h, c); if (v != null) { vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); } }));
+  const pad = (vmax - vmin) * 0.08 || 1; vmax += pad; vmin -= pad;
+  const x = t => m.l + (t - t0) / (t1 - t0 || 1) * (W - m.l - m.r);
+  const y = v => Ht - m.b - (v - vmin) / (vmax - vmin) * (Ht - m.t - m.b);
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = vmin + (vmax - vmin) * i / 4;
+    g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${plus(v)}</text>`; }
+  g += `<line stroke="var(--text-2)" x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}"/>`;
+  const nx = W < 500 ? 2 : 4;
+  for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx;
+    g += `<text class="axis" x="${x(t)}" y="${Ht - 6}" text-anchor="middle">${new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</text>`; }
+  const labels = [];
+  clans.forEach((c, i) => {
+    const pts = H.filter(h => gap(h, c) != null).map(h => `${x(h.t).toFixed(1)},${y(gap(h, c)).toFixed(1)}`);
+    g += `<polyline fill="none" stroke="${colors[i]}" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>`;
+    const last = H.filter(h => gap(h, c) != null).pop();
+    if (last) labels.push([c, y(gap(last, c)) + 4, x(last.t) + 4]);
+  });
+  labels.sort((a, b) => a[1] - b[1]);
+  for (let i = 1; i < labels.length; i++) labels[i][1] = Math.max(labels[i][1], labels[i - 1][1] + 13);
+  labels.forEach(([c, ly, lx]) => g += `<text class="axis" x="${lx}" y="${ly}">${esc(c)}</text>`);
+  g += `<line id="xh" stroke="var(--text-2)" stroke-width="1" y1="${m.t}" y2="${Ht - m.b}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Ht}`);
+  svg.innerHTML = g;
+  const xh = svg.querySelector("#xh");
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    const t = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
+    let best = H[0]; for (const h of H) if (Math.abs(h.t - t) < Math.abs(best.t - t)) best = h;
+    xh.setAttribute("x1", x(best.t)); xh.setAttribute("x2", x(best.t)); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${new Date(best.t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</b><br>` +
+      clans.filter(c => best.clans[c]).sort((a, b) => best.clans[b][1] - best.clans[a][1])
+        .map(c => `<span style="color:${colors[clans.indexOf(c)]}">■</span> ${esc(c)}: ${short(best.clans[c][1])} true${c === leader ? "" : ` <span class="muted">(${plus(gap(best, c))})</span>`}`).join("<br>");
+    tip.style.display = "block";
+    const left = x(best.t) * r.width / W + 12;
+    tip.style.left = Math.min(left, r.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+}
+
+/* ---------- player profile ---------- */
+const plink = p => `#p=${encodeURIComponent(p.clan)}/${encodeURIComponent(p.uid)}`;
+const seriesCache = {};  // clan -> {at, data}: per-player history, loaded when a profile opens
+async function clanSeries(clan) {
+  const c = seriesCache[clan];
+  if (c && Date.now() - c.at < 60000) return c.data;
+  try {
+    const r = await fetch(`p/${encodeURIComponent(clan)}.json`, { cache: "no-cache" });
+    const d = r.ok ? await unpack(r) : {};
+    seriesCache[clan] = { at: Date.now(), data: d };
+    return d;
+  } catch { return c ? c.data : {}; }
+}
+const CONF = {
+  checked: ["Checked", "Set from their real inventory (inventories.txt), plus boxes dropped since."],
+  good: ["Good", "Every box they've dropped minus every point their crafting paid out. Crafting always pays exactly what the boxes it uses are worth, so this is right whatever order or tiers they craft in. The range (90%) covers what points can't show: random box drops, and how much of each crafting minute was really farming. It also allows for players getting a few percent more or less box value per point than average (seen in real inventories), which points can't show, so it's wide until you add a real inventory in inventories.txt."],
+  rough: ["Rough", "Some uncertainty about what they held."],
+  guess: ["Guess", "We started watching them mid-battle and they haven't crafted since, so what they held before that is unknown. The range runs from \"only boxes dropped since we started watching\" up to \"never crafted at all\"."],
+};
+function profileTarget() {
+  const m = location.hash.match(/^#p=([^/]+)\/(.+)$/);
+  if (!m || !S) return null;
+  const clan = decodeURIComponent(m[1]), uid = decodeURIComponent(m[2]);
+  return S.players.find(x => x.clan === clan && x.uid === uid) || null;
+}
+let profileKey = null;
+function openFromHash() {
+  const el = document.getElementById("profile"), p = profileTarget();
+  if (!p) { el.classList.remove("on"); document.body.style.overflow = ""; profileKey = null; return; }
+  const key = p.clan + "/" + p.uid, fresh = key !== profileKey;
+  profileKey = key;
+  el.classList.add("on"); document.body.style.overflow = "hidden";
+  renderProfile(p, fresh);
+}
+function closeProfile() {
+  history.pushState("", "", location.pathname + location.search);
+  openFromHash();
+}
+window.addEventListener("hashchange", openFromHash);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && profileKey) closeProfile(); });
+document.querySelector("#profile .shade").onclick = closeProfile;
+
+function renderProfile(p, fresh) {
+  const sheet = document.getElementById("psheet");
+  const top = fresh ? 0 : sheet.scrollTop;
+  const [cl, cdesc] = CONF[p.box_conf] || CONF.guess;
+  const hi = Math.max(p.box_high, p.uncrafted, 1) * 1.08;
+  const pos = v => (100 * v / hi).toFixed(1) + "%";
+  const status = p.online ? `farming · online for ${dur(p.streak_s)}` : `<span style="color:var(--down)">offline for ${dur(p.away_s)}</span>`;
+  const gp = S.global_players ? ` of ${fmt(S.global_players)}` : "";
+  sheet.innerHTML = `
+    <div class="ph">${p.avatar ? `<img src="${esc(p.avatar)}" alt="">` : `<span class="noimg"></span>`}
+      <div><h2>${esc(p.name)}</h2><div class="sub">${p.handle && p.handle !== p.name ? "@" + esc(p.handle) + " · " : ""}<b>${esc(p.clan)}</b> · ${status}</div></div>
+      <button class="close" aria-label="Close profile">✕</button></div>
+
+    <div class="pgrid">
+      <div class="kpi"><div class="l">True points</div><div class="v">${fmt(p.true)}</div>
+        <div class="s">#${p.clan_true_rank} in ${esc(p.clan)} · <b>#${fmt(p.g_true)}</b>${gp} overall</div></div>
+      <div class="kpi"><div class="l">Live points</div><div class="v">${fmt(p.live)}</div>
+        <div class="s">#${p.clan_live_rank} in ${esc(p.clan)} · <b>#${fmt(p.g_live)}</b>${gp} on the real board</div></div>
+      <div class="kpi"><div class="l">Points / hour</div><div class="v">${p.gain_1h != null ? short(p.gain_1h) : "–"}</div>
+        <div class="s">live, last hour · farming ${short(p.passive_ph)}/h</div></div>
+      <div class="kpi"><div class="l">True points / hour</div><div class="v">${p.true_ph != null ? short(p.true_ph) : "–"}</div>
+        <div class="s">last ${paceH} hour${paceH === "1" ? "" : "s"}, crafts included${p.projected ? ` · on pace for ${short(p.projected)}` : ""}</div></div>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h2>Through the war</h2><div class="row-ctrl" style="margin:0" id="wtabs" role="group" aria-label="Show"></div></div>
+      <div class="row-ctrl" id="wmode" role="group" aria-label="Points"></div>
+      <div class="wsum" id="wsum"></div>
+      <div class="wchart" id="wchart"><p class="explain">Loading history…</p></div>
+      <div class="legend" id="wlegend"></div>
+      <p class="explain" id="wnote" style="margin:8px 0 0"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Points in boxes <span class="conf ${esc(p.box_conf)}">${cl}</span></h2>
+        <span class="muted" style="font-size:12.5px">estimate</span></div>
+      <div class="kpi" style="border:0;padding:0"><div class="v">${fmt(p.uncrafted)}</div>
+        <div class="s">likely between <b>${fmt(p.box_low)}</b> and <b>${fmt(p.box_high)}</b></div></div>
+      <div class="range" role="img" aria-label="Likely range ${fmt(p.box_low)} to ${fmt(p.box_high)}, estimate ${fmt(p.uncrafted)}">
+        <i style="left:${pos(p.box_low)};width:calc(${pos(p.box_high)} - ${pos(p.box_low)})"></i><b style="left:${pos(p.uncrafted)}"></b></div>
+      <p class="explain" style="margin-top:8px">${cdesc} Nobody can see inventories, so this is always an estimate.</p>
+      <div class="tiers">${(p.boxes || []).map((n, i) => `<div>T${i + 1}<b>${fmt(n)}</b></div>`).join("")}</div>
+      <p class="explain" style="margin:6px 0 0">Estimated boxes held. T4s are the least certain: they're rare, and a partial craft may have used them.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Compared with players near them</h2><span class="muted" style="font-size:12.5px">true points, gap to ${esc(p.name)}</span></div>
+      <div id="pchart"><p class="explain">Loading history…</p></div>
+      <div class="legend" id="plegend"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Offline time</h2></div>
+      <div class="tiles">
+        <div class="tile"><div class="l">Total offline</div><div class="v">${dur(p.offline_s)}</div><div class="s">${pct(p.offline_s, p.tracked_s)} of the ${dur(p.tracked_s)} watched</div></div>
+        <div class="tile"><div class="l">Longest break</div><div class="v">${dur(p.longest_off)}</div><div class="s">no points for that long</div></div>
+        <div class="tile"><div class="l">${p.online ? "Online for" : "Away for"}</div><div class="v">${dur(p.online ? p.streak_s : p.away_s)}</div><div class="s">${p.online ? "without a 10-minute break" : "no points since"}</div></div>
+      </div>
+      <p class="explain" style="margin:0">Watched since ${new Date(p.watched_since * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}${p.src === "sampled" ? " (this clan is checked every couple of minutes, so short breaks can be missed)" : ""}.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Crafts</h2><span class="muted" style="font-size:12.5px">${p.crafts} seen · biggest ${short(p.max_craft)} · last ${p.last_craft_ago == null ? "never" : dur(p.last_craft_ago) + " ago"}</span></div>
+      <div class="scroll" id="pcrafts"><p class="explain">Loading…</p></div>
+    </section>`;
+  sheet.querySelector(".close").onclick = closeProfile;
+  sheet.scrollTop = top;
+  drawProfileHistory(p);
+}
+
+/* value of series s ([[t, live, true], ...]) at time t, interpolated; null outside it */
+function seriesAt(s, t) {
+  if (!s || !s.length || t < s[0][0] || t > s[s.length - 1][0]) return null;
+  let i = 0; while (i < s.length - 1 && s[i + 1][0] < t) i++;
+  const a = s[i], b = s[Math.min(i + 1, s.length - 1)];
+  if (b[0] === a[0]) return a[2];
+  return a[2] + (b[2] - a[2]) * (t - a[0]) / (b[0] - a[0]);
+}
+
+async function drawProfileHistory(p) {
+  const key = p.clan + "/" + p.uid;
+  // neighbours on true points: within the top 3 for top-3 players, otherwise everyone
+  const pool = S.players.filter(x => S.tracked.includes(p.clan) ? S.tracked.includes(x.clan) : true).sort((a, b) => b.true - a.true);
+  const i = pool.findIndex(x => x.uid === p.uid && x.clan === p.clan);
+  const near = [...pool.slice(Math.max(0, i - 3), i), ...pool.slice(i + 1, i + 3)];
+  const clans = [...new Set([p.clan, ...near.map(x => x.clan), ...(S.tracked.includes(p.clan) ? S.tracked : [])])];
+  const data = Object.fromEntries(await Promise.all(clans.map(async c => [c, await clanSeries(c)])));
+  if (profileKey !== key) return;  // closed or switched meanwhile
+  drawWar(p, data);
+
+  const mine = data[p.clan][p.uid] || { s: [], c: [] };
+  const crafts = [...(mine.c || [])].reverse();
+  document.getElementById("pcrafts").innerHTML = crafts.length ? `<table class="crafts"><thead><tr><th class="l">When</th><th>Payout</th><th class="l">Type</th></tr></thead><tbody>${
+    crafts.map(([t, pts, full]) => `<tr><td class="l">${new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} <span class="muted">(${dur(S.updated - t)} ago)</span></td>
+      <td>+${fmt(pts)}</td><td class="l">${full ? "crafted everything" : `<span style="color:var(--warn)">partial</span>`}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="explain">No crafts seen since we started watching.</p>`;
+
+  const box = document.getElementById("pchart"), S0 = mine.s;
+  if (!S0 || S0.length < 2) { box.innerHTML = `<p class="explain">Not enough history yet (one point every 30 minutes).</p>`; return; }
+  const cols = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)"];
+  const lines = near.map((x, j) => ({ p: x, col: cols[j], s: (data[x.clan][x.uid] || {}).s }))
+    .filter(l => l.s && l.s.length >= 2)
+    .map(l => ({ ...l, pts: S0.map(r => { const v = seriesAt(l.s, r[0]); return v == null ? null : [r[0], v - r[2]]; }).filter(Boolean) }))
+    .filter(l => l.pts.length >= 2);
+  box.innerHTML = `<svg role="img" aria-label="True points of nearby players minus ${esc(p.name)}'s, over time"></svg><div id="ptip"></div>`;
+  const svg = box.querySelector("svg"), tip = box.querySelector("#ptip");
+  const W = svg.clientWidth || 700, H = 230, m = { l: 56, r: 92, t: 10, b: 24 };
+  const t0 = S0[0][0], t1 = S0[S0.length - 1][0];
+  let lo = 0, hi = 0;
+  lines.forEach(l => l.pts.forEach(([, v]) => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
+  const pad = (hi - lo) * 0.1 || 1000; lo -= pad; hi += pad;
+  const x = t => m.l + (t - t0) / (t1 - t0 || 1) * (W - m.l - m.r);
+  const y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+  let g = "";
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4;
+    g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${plus(v)}</text>`; }
+  const nx = W < 500 ? 2 : 4;
+  for (let k = 0; k <= nx; k++) { const t = t0 + (t1 - t0) * k / nx;
+    g += `<text class="axis" x="${x(t)}" y="${H - 6}" text-anchor="middle">${new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</text>`; }
+  const labels = [[esc(p.name), y(0) + 4, "var(--text)"]];
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text)" stroke-width="2.5"/>`;
+  lines.forEach(l => {
+    g += `<polyline fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round" points="${l.pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+    const last = l.pts[l.pts.length - 1];
+    labels.push([esc(l.p.name), y(last[1]) + 4, "var(--text-2)"]);
+  });
+  labels.sort((a, b) => a[1] - b[1]);
+  for (let k = 1; k < labels.length; k++) labels[k][1] = Math.max(labels[k][1], labels[k - 1][1] + 13);
+  labels.forEach(([n, ly, c]) => g += `<text class="axis" x="${W - m.r + 6}" y="${ly}" style="fill:${c}">${n.length > 13 ? n.slice(0, 12) + "…" : n}</text>`);
+  g += `<line id="pxh" stroke="var(--text-2)" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  document.getElementById("plegend").innerHTML = `<span><i style="background:var(--text);height:3px"></i>${esc(p.name)}</span>` +
+    lines.map(l => `<span><i style="background:${l.col}"></i>${esc(l.p.name)} (${esc(l.p.clan)})</span>`).join("");
+  const xh = svg.querySelector("#pxh");
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), t = t0 + ((e.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (t1 - t0);
+    let best = S0[0]; for (const row of S0) if (Math.abs(row[0] - t) < Math.abs(best[0] - t)) best = row;
+    xh.setAttribute("x1", x(best[0])); xh.setAttribute("x2", x(best[0])); xh.setAttribute("visibility", "visible");
+    const rows = lines.map(l => { const v = seriesAt(l.s, best[0]); return v == null ? null : [l, v - best[2]]; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
+    tip.innerHTML = `<b>${new Date(best[0] * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</b> · ${esc(p.name)} ${short(best[2])}<br>` +
+      rows.map(([l, v]) => `<span style="color:${l.col}">■</span> ${esc(l.p.name)} ${v >= 0 ? "ahead by" : "behind by"} ${short(Math.abs(v))}`).join("<br>");
+    tip.style.display = "block";
+    tip.style.left = Math.min(x(best[0]) * r.width / W + 12, r.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+}
+
+/* ---------- profile: the whole war ---------- */
+let wtab = ["pts", "rank", "rate"].includes(store("wtab")) ? store("wtab") : "pts";
+let wmode = store("wmode") === "live" ? "live" : "true";
+const warRows = d => (d && (d.w || d.s)) || [];
+/* value (col 1 live, 2 true) of rows at time t, interpolated; null before
+   them, their last value for up to 2h after (clans are read seconds apart) */
+function rowsAt(rows, t, col) {
+  if (!rows.length || t < rows[0][0]) return null;
+  const end = rows[rows.length - 1];
+  if (t >= end[0]) return t - end[0] <= 7200 ? end[col] : null;
+  let lo = 0, hi = rows.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (rows[mid][0] <= t) lo = mid; else hi = mid; }
+  const a = rows[lo], b = rows[hi];
+  return b[0] === a[0] ? a[col] : a[col] + (b[col] - a[col]) * (t - a[0]) / (b[0] - a[0]);
+}
+const when = t => new Date(t * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
+/* place among `pool` ({uid: series}) at each of the player's rows */
+function placeSeries(rows, uid, pool, col) {
+  const others = Object.entries(pool).filter(([u]) => u !== uid).map(([, d]) => warRows(d));
+  return rows.map(r => [r[0], 1 + others.reduce((n, o) => { const v = rowsAt(o, r[0], col); return n + (v != null && v > r[col] ? 1 : 0); }, 0)]);
+}
+/* true points per hour over each hour step (farming output: boxes count as they drop) */
+function rateSeries(rows) {
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const dt = (rows[i][0] - rows[i - 1][0]) / 3600;
+    if (dt >= 0.5) out.push([rows[i][0], Math.max(0, (rows[i][2] - rows[i - 1][2]) / dt)]);
+  }
+  return out;
+}
+
+function drawWar(p, data) {
+  const mine = warRows((data[p.clan] || {})[p.uid]);
+  const tabs = document.getElementById("wtabs"), modeEl = document.getElementById("wmode");
+  if (!tabs) return;
+  tabs.innerHTML = [["pts", "Points"], ["rank", "Placement"], ["rate", "Farming rate"]]
+    .map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === wtab}">${l}</button>`).join("");
+  modeEl.innerHTML = wtab === "rate" ? "" : [["true", "True points"], ["live", "Live points"]]
+    .map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === wmode}">${l}</button>`).join("");
+  tabs.querySelectorAll("button").forEach(b => b.onclick = () => { wtab = b.dataset.k; store("wtab", wtab); drawWar(p, data); });
+  modeEl.querySelectorAll("button").forEach(b => b.onclick = () => { wmode = b.dataset.k; store("wmode", wmode); drawWar(p, data); });
+
+  const box = document.getElementById("wchart"), sum = document.getElementById("wsum"),
+        leg = document.getElementById("wlegend"), note = document.getElementById("wnote");
+  if (mine.length < 2) { box.innerHTML = `<p class="explain">Not enough history yet.</p>`; sum.innerHTML = leg.innerHTML = note.textContent = ""; return; }
+  const col = wmode === "live" ? 1 : 2, word = wmode === "live" ? "live" : "true";
+  const first = mine[0], last = mine[mine.length - 1];
+  let lines, opts;
+  if (wtab === "pts") {
+    lines = [{ name: esc(p.name), col: "var(--s1)", w: 2.5, pts: mine.map(r => [r[0], r[col]]) }];
+    const peak = rateSeries(mine).reduce((b, r) => !b || r[1] > b[1] ? r : b, null);
+    sum.innerHTML = `<span>Start <b>${short(first[col])}</b></span><span>End <b>${short(last[col])}</b></span>` +
+      `<span>Gained <b>${plus(last[col] - first[col])}</b> in ${dur(last[0] - first[0])}</span>` +
+      (peak ? `<span>Best hour <b>${short(peak[1])}/h</b> (${when(peak[0])})</span>` : "");
+    opts = { fmt: short, zero: true, label: `${esc(p.name)}'s ${word} points over the war`, tip: v => fmt(Math.round(v)) };
+    note.textContent = wmode === "true" ? "True points: live points plus the estimated value still in boxes, hourly."
+      : "Live points: what the in-game board showed, hourly. Jumps are crafts.";
+  } else if (wtab === "rank") {
+    const clanPool = data[p.clan] || {};
+    lines = [{ name: `in ${esc(p.clan)}`, col: "var(--s1)", w: 2.5, pts: placeSeries(mine, p.uid, clanPool, col) }];
+    if (S.tracked.includes(p.clan)) {
+      const top = Object.assign({}, ...S.tracked.map(c => Object.fromEntries(Object.entries(data[c] || {}).map(([u, d]) => [c + "/" + u, d]))));
+      lines.push({ name: `in the top ${S.tracked.length} clans`, col: "var(--s2)", w: 2, pts: placeSeries(mine, p.clan + "/" + p.uid, top, col) });
+    }
+    const best = lines[0].pts.reduce((b, r) => Math.min(b, r[1]), 1e9), now = lines[0].pts[lines[0].pts.length - 1][1];
+    sum.innerHTML = `<span>Started <b>${ordinal(lines[0].pts[0][1])}</b> in ${esc(p.clan)}</span><span>Finished <b>${ordinal(now)}</b></span><span>Best <b>${ordinal(best)}</b></span>` +
+      (lines[1] ? `<span>Top ${S.tracked.length} clans: <b>${ordinal(lines[1].pts[lines[1].pts.length - 1][1])}</b></span>` : "");
+    opts = { invert: true, int: true, fmt: v => "#" + Math.round(v), label: `${esc(p.name)}'s place on ${word} points over the war`, tip: v => ordinal(Math.round(v)) };
+    note.textContent = `Place on ${word} points among the players in the clan now, each hour. Higher on the chart is better.`;
+  } else {
+    const r = rateSeries(mine);
+    const members = Object.entries(data[p.clan] || {}).filter(([u]) => u !== p.uid).map(([, d]) => warRows(d));
+    const avg = r.map(([t]) => {
+      const v = members.map(o => { const a = rowsAt(o, t - 3600, 2), b = rowsAt(o, t, 2); return a == null || b == null ? null : Math.max(0, b - a); }).filter(v => v != null);
+      return v.length ? [t, v.reduce((x, y) => x + y, 0) / v.length] : null;
+    }).filter(Boolean);
+    lines = [{ name: esc(p.name), col: "var(--s1)", w: 2.5, pts: r }, { name: `${esc(p.clan)} average`, col: "var(--text-2)", w: 1.5, dash: "4 4", pts: avg }];
+    const active = r.filter(x => x[1] > 0), mean = active.length ? active.reduce((a, x) => a + x[1], 0) / active.length : 0;
+    const best = r.reduce((b, x) => !b || x[1] > b[1] ? x : b, null);
+    sum.innerHTML = `<span>Average while farming <b>${short(mean)}/h</b></span>` + (best ? `<span>Best hour <b>${short(best[1])}/h</b> (${when(best[0])})</span>` : "") +
+      `<span>Hours with no points <b>${r.length - active.length}</b></span>`;
+    opts = { fmt: v => short(v) + "/h", zero: true, label: `${esc(p.name)}'s farming rate over the war`, tip: v => short(v) + "/h" };
+    note.textContent = "True points gained each hour: passive points plus the boxes they dropped, so crafting doesn't make spikes. 0 = offline.";
+  }
+  leg.innerHTML = lines.length > 1 ? lines.map(l => `<span><i style="background:${l.col};height:${l.w > 2 ? 3 : 2}px"></i>${l.name}</span>`).join("") : "";
+  lineChart(box, lines.filter(l => l.pts.length), opts);
+}
+
+function lineChart(box, lines, o) {
+  if (!lines.length || lines[0].pts.length < 2) { box.innerHTML = `<p class="explain">Not enough history yet.</p>`; return; }
+  box.innerHTML = `<svg role="img" aria-label="${o.label}"></svg><div class="wtip"></div>`;
+  const svg = box.querySelector("svg"), tip = box.querySelector(".wtip");
+  const W = svg.clientWidth || 700, H = 240, m = { l: 60, r: 14, t: 12, b: 26 };
+  const all = lines.flatMap(l => l.pts);
+  const t0 = Math.min(...all.map(r => r[0])), t1 = Math.max(...all.map(r => r[0]));
+  let lo = Math.min(...all.map(r => r[1])), hi = Math.max(...all.map(r => r[1]));
+  if (o.zero) lo = 0;
+  if (o.int) { lo = Math.max(1, Math.floor(lo)); hi = Math.max(lo + 1, Math.ceil(hi)); }
+  else { const pad = (hi - lo) * 0.06 || 1000; hi += pad; if (!o.zero) lo -= pad; }
+  const x = t => m.l + (t - t0) / (t1 - t0 || 1) * (W - m.l - m.r);
+  const y = v => { const f = (v - lo) / (hi - lo || 1); return o.invert ? m.t + f * (H - m.t - m.b) : H - m.b - f * (H - m.t - m.b); };
+  let g = "";
+  const ticks = o.int ? [...new Set([0, 1, 2, 3, 4].map(k => Math.round(lo + (hi - lo) * k / 4)))] : [0, 1, 2, 3, 4].map(k => lo + (hi - lo) * k / 4);
+  ticks.forEach(v => g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${o.fmt(v)}</text>`);
+  const nx = W < 500 ? 3 : 6;
+  for (let k = 0; k <= nx; k++) { const t = t0 + (t1 - t0) * k / nx;
+    g += `<text class="axis" x="${x(t)}" y="${H - 7}" text-anchor="${k === 0 ? "start" : k === nx ? "end" : "middle"}">${when(t)}</text>`; }
+  [...lines].reverse().forEach(l => g += `<polyline fill="none" stroke="${l.col}" stroke-width="${l.w}" ${l.dash ? `stroke-dasharray="${l.dash}"` : ""} stroke-linejoin="round" points="${l.pts.map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`);
+  g += `<line class="wx" stroke="var(--text-2)" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/><circle class="wdot" r="4" fill="${lines[0].col}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const xh = svg.querySelector(".wx"), dot = svg.querySelector(".wdot"), main = lines[0].pts;
+  const near = (pts, t) => pts.reduce((b, r) => !b || Math.abs(r[0] - t) < Math.abs(b[0] - t) ? r : b, null);
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), t = t0 + ((e.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (t1 - t0);
+    const best = near(main, t);
+    xh.setAttribute("x1", x(best[0])); xh.setAttribute("x2", x(best[0])); xh.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", x(best[0])); dot.setAttribute("cy", y(best[1])); dot.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${when(best[0])}</b><br>` + lines.map(l => { const v = near(l.pts, best[0]);
+      return v && Math.abs(v[0] - best[0]) <= 5400 ? `${lines.length > 1 ? `<span style="color:${l.col}">■</span> ${l.name}: ` : ""}${o.tip(v[1])}` : ""; }).filter(Boolean).join("<br>");
+    tip.style.display = "block";
+    tip.style.left = Math.max(0, Math.min(x(best[0]) * r.width / W + 12, r.width - tip.offsetWidth - 4)) + "px"; tip.style.top = "8px";
+  };
+  svg.onpointerleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+}
+
+window.addEventListener("resize", () => S && renderChart());
+load(); setInterval(load, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });  // fresh data when you come back to the tab
+</script>
+</body>
+</html>
