@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>League Tracker</title>
+<!-- Visitor counts (private dashboard: punky.goatcounter.com). Skips localhost. -->
+<script data-goatcounter="https://punky.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #ffffff; --surface-2: #f1f1ee; --border: #e3e3df; --grid: #ececea;
+  --text: #191919; --text-2: #666666; --accent: #257de0; --bar: #9dc8f7; --live: #d4307a;
+  --up: #008a17; --down: #c62a2b; --warn: #a35f00;
+  --gold: #b8860b; --silver: #7a7f87; --bronze: #a0612b;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+  --s7: #8a5cf5; --s8: #7a7f87; --s9: #c62a2b; --s10: #0f9fb5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --surface-2: #202020; --border: #2c2c2c; --grid: #262626;
+    --text: #efefef; --text-2: #9c9c9c; --accent: #338ced; --bar: #1b64be; --live: #ee5d9c;
+    --up: #0aac23; --down: #eb6263; --warn: #f2a600;
+    --gold: #e0b43a; --silver: #b5bac2; --bronze: #d08a52;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+    --s7: #a07cff; --s8: #b5bac2; --s9: #eb6263; --s10: #2bb8cc;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111111; --surface: #191919; --surface-2: #202020; --border: #2c2c2c; --grid: #262626;
+  --text: #efefef; --text-2: #9c9c9c; --accent: #338ced; --bar: #1b64be; --live: #ee5d9c;
+  --up: #0aac23; --down: #eb6263; --warn: #f2a600;
+  --gold: #e0b43a; --silver: #b5bac2; --bronze: #d08a52;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+  --s7: #a07cff; --s8: #b5bac2; --s9: #eb6263; --s10: #2bb8cc;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+.muted { color: var(--text-2); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.explain { font-size: 13px; color: var(--text-2); margin: 4px 0 12px; max-width: 75ch; }
+.scroll { overflow-x: auto; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; }
+.top .sub { color: var(--text-2); font-size: 13px; }
+.top .right { margin-left: auto; font-size: 13px; color: var(--text-2); }
+select, input, button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+button { cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.err { color: var(--down); }
+.row-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.row-ctrl input { flex: 1; min-width: 150px; max-width: 260px; }
+
+/* block clock */
+.clock { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: center; }
+.clock .state { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.clock.on .state { color: var(--live); }
+.clock .big { font-size: 34px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.clock .what { font-size: 13px; color: var(--text-2); }
+.prog { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; margin-top: 8px; }
+.prog i { display: block; height: 100%; background: var(--accent); }
+.clock.on .prog i { background: var(--live); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--live); margin-right: 6px; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+.sched { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sched span { font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sched span.done { opacity: .55; }
+.sched span.now { border-color: var(--live); color: var(--live); font-weight: 700; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.kpi .l { font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.kpi .v { font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi .s { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
+.podium { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.pod { background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--c); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.pod .place { font-size: 12px; font-weight: 700; color: var(--c); letter-spacing: .05em; }
+.pod .name { font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 6px; }
+.pod .line { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+th { font-size: 12px; font-weight: 600; color: var(--text-2); position: sticky; top: 0; background: var(--surface); }
+th.sort { cursor: pointer; user-select: none; }
+th.sorted::after { content: " \2193"; }
+th.l, td.l { text-align: left; }
+tr.click { cursor: pointer; }
+tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+tr.hl td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.rank { font-weight: 700; }
+.medal { display: inline-block; min-width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
+.m1 { background: var(--gold); } .m2 { background: var(--silver); } .m3 { background: var(--bronze); }
+.mv { font-size: 11.5px; margin-left: 4px; font-weight: 600; }
+.mv.up { color: var(--up); } .mv.down { color: var(--down); }
+.who { display: flex; align-items: center; gap: 8px; }
+.who img, .who .noimg { width: 28px; height: 28px; border-radius: 50%; background: var(--grid); flex: none; }
+.who .n { font-weight: 600; }
+.who small { display: block; color: var(--text-2); font-size: 11.5px; line-height: 1.2; }
+.stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.stack .main { font-weight: 650; }
+.subl { font-size: 11.5px; color: var(--text-2); }
+.bar { display: block; height: 3px; border-radius: 2px; background: var(--grid); width: 110px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--bar); border-radius: 2px; }
+.livev { color: var(--live); font-weight: 650; }
+.zero { color: var(--text-2); }
+.more { font-size: 12px; color: var(--text-2); margin-top: 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.two h3 { font-size: 13.5px; margin: 0 0 6px; }
+
+#chart, .bchart { position: relative; }
+#chart svg { display: block; width: 100%; height: 280px; }
+.bchart svg { display: block; width: 100%; height: 180px; }
+.axis { fill: var(--text-2); font-size: 11px; }
+.gridline { stroke: var(--grid); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  display: none; white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+.legend { display: flex; gap: 6px 14px; font-size: 12px; color: var(--text-2); margin-top: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+
+#panel { position: fixed; inset: 0; z-index: 20; display: none; }
+#panel.on { display: block; }
+#panel .shade { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+#panel .sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(760px, 100%); overflow-y: auto;
+  background: var(--bg); border-left: 1px solid var(--border); padding: 18px 16px 40px; }
+#panel .ph { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+#panel .ph h2 { font-size: 20px; }
+#panel .ph .sub { color: var(--text-2); font-size: 13px; }
+#panel .close { margin-left: auto; font-size: 18px; line-height: 1; padding: 6px 11px; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pgrid .kpi .v { font-size: 22px; }
+a.lk { color: inherit; text-decoration: none; cursor: pointer; }
+a.lk:hover { text-decoration: underline; }
+details.how { font-size: 13px; color: var(--text-2); }
+details.how summary { cursor: pointer; color: var(--text); font-weight: 600; }
+details.how p { max-width: 75ch; }
+
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; border-radius: 9px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; border: 1px solid currentColor; }
+.chip.on { color: var(--up); } .chip.off { color: var(--down); } .chip.idle { color: var(--text-2); } .chip.new { color: var(--warn); }
+.wait { color: var(--warn); font-weight: 600; }
+.bsum { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-2); margin: 2px 0 8px; }
+.bsum b { color: var(--text); font-variant-numeric: tabular-nums; }
+td.pick, th.pick { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+td.pick { font-weight: 700; }
+.est { color: var(--text-2); font-size: 11.5px; }
+@media (max-width: 640px) {
+  .o { display: none; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi .v { font-size: 20px; }
+  .clock .big { font-size: 26px; }
+  .bar { width: 64px; }
+  .top .right { margin-left: 0; }
+  th, td { padding: 7px 5px; }
+  .who img, .who .noimg { display: none; }
+  .two { grid-template-columns: 1fr; }
+  td.wrap { white-space: normal; min-width: 96px; word-break: break-word; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>League Tracker</h1>
+    <span class="sub" id="season"></span>
+    <div class="right"><span id="status">loading…</span></div>
+  </div>
+
+  <section class="card">
+    <div class="clock" id="clock"></div>
+    <div class="prog"><i id="prog" style="width:0"></i></div>
+    <div class="sched" id="sched"></div>
+  </section>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="podium" id="podium"></div>
+
+  <section class="card">
+    <div class="card-head"><h2>Leagues</h2><span class="muted" style="font-size:12.5px" id="lcount"></span></div>
+    <div class="row-ctrl"><input id="lq" placeholder="Search league" aria-label="Search league"><button id="lall"></button></div>
+    <div class="scroll"><table id="leagues"></table></div>
+    <div class="more" id="lmore"></div>
+  </section>
+
+  <section class="card" id="rates">
+    <div class="card-head"><h2>Live rates</h2><div class="row-ctrl" style="margin:0" id="rwin" role="group" aria-label="Rate over"></div></div>
+    <p class="explain">The game reports each player's points about every 5 minutes, each on their own timer, so raw points
+      from the same minute don't line up. Rates here use the time the game stamped on each update instead: the same length of
+      time for everyone, ending at their latest update. <b>Latest</b> is their last update on its own (about 5 minutes).
+      Pin players with ☆ to compare them on the chart; it shows each update's rate.</p>
+    <div id="rchart" class="bchart"><svg role="img" aria-label="Points per minute of the compared players"></svg><div class="tip"></div></div>
+    <div class="legend" id="rclegend"></div>
+    <div class="row-ctrl" style="margin-top:12px"><input id="rq" placeholder="Search player or league" aria-label="Search player or league"><button id="rall"></button><button id="rclear" hidden>Clear pins</button></div>
+    <div class="scroll"><table id="ratet"></table></div>
+    <div class="more" id="rmore"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Race</h2><div class="row-ctrl" style="margin:0" id="rtabs" role="group" aria-label="Chart"></div></div>
+    <div id="chart"><svg role="img" aria-label="Points of the top 10 leagues after each block"></svg><div class="tip"></div></div>
+    <div class="legend" id="rlegend"></div>
+  </section>
+
+  <section class="card" id="blb">
+    <div class="card-head"><h2>Block leaderboard</h2><select id="bsel" aria-label="Block"></select></div>
+    <div class="row-ctrl">
+      <div class="seg" id="bwho" role="group" aria-label="Show"></div>
+      <div class="seg" id="bview" role="group" aria-label="Points shown"></div>
+      <label class="muted" style="font-size:12.5px" id="bratew">Rate from <select id="brate" aria-label="Rate from"></select></label>
+    </div>
+    <div class="row-ctrl">
+      <input id="bq" placeholder="Search player or league" aria-label="Search player or league">
+      <label style="font-size:13px"><input type="checkbox" id="boff"> Hide offline</label>
+      <button id="bmore"></button>
+    </div>
+    <div class="bsum" id="bsum"></div>
+    <div class="scroll"><table id="btable"></table></div>
+    <details class="how" style="margin-top:10px">
+      <summary>How the live numbers work</summary>
+      <p><b>Reported</b> is what the game has reported so far this block. The game only reports each player every ~5 minutes,
+        each on their own timer, so someone who reported 30 seconds ago and someone who reported 4 minutes ago can't be
+        compared on reported points.</p>
+      <p><b>Projected now</b> is where everyone is at the same moment: their reported points plus their rate × the time since their
+        last report (at most 8 minutes). <b>Projected final</b> adds their rate × the scoring time left in the block. Both use the
+        rate you pick, from this block's reports only: <i>Last 15 min</i> (the default, and the most accurate),
+        <i>Latest report</i> (reacts fastest, but jumpy), or <i>This block</i>. Tested on past blocks with Last 15 min,
+        a player's projected total was typically within 5% of their final with 30 minutes left, 2.5% with 20 and 1.5% with
+        10 (slightly low on average, by about 1%).</p>
+      <p><b>Scoring</b>: reported in the last 8 minutes. <b>Offline</b>: no report for 8+ minutes; they get no estimate.
+        <b>Not playing</b>: no points this block. <b>Joined late</b>: we only started reading them part-way, so
+        their block total is missing. ▲▼ shows places gained or lost against the reported order. Leagues add up their
+        members (top 100 leagues; others show reported points only).</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Players</h2><span class="muted" style="font-size:12.5px" id="pcount"></span></div>
+    <div class="row-ctrl"><input id="pq" placeholder="Search player or league" aria-label="Search player or league"><button id="pall"></button></div>
+    <div class="scroll"><table id="players"></table></div>
+    <div class="more" id="pmore"></div>
+  </section>
+
+  <details class="how card">
+    <summary>How this works</summary>
+    <p>Points come from the official Pet Simulator 99 API, as the in-game leaderboard counts them. Leagues only score during
+      blocks: 45 minutes every 2 hours, the first at 18:00 GMT on 5 Dec. Each block's points are what a league (or player)
+      gained between that block starting and the next one starting; the API shows points a few minutes late, so the last
+      few minutes of a block can arrive just after it ends.</p>
+    <p>Every minute, on the minute, the top 1,000 leagues and every player in the top 100 leagues are read together.
+      A league or player first seen part-way through the season shows "–" for the blocks before we started reading them.
+      Points a player scored before leaving a league stop counting for it, as in game.</p>
+  </details>
+
+  <div id="panel" role="dialog" aria-modal="true" aria-label="Details">
+    <div class="shade"></div>
+    <div class="sheet" id="psheet"></div>
+  </div>
+</main>
+<script>
+/* ---------- formatting ---------- */
+const fmt = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
+const short = n => { if (n == null) return "–"; const a = Math.abs(n), s = n < 0 ? "−" : "";
+  return s + (a >= 1e9 ? (a / 1e9).toFixed(2) + "B" : a >= 1e6 ? (a / 1e6).toFixed(2) + "M" : a >= 1e5 ? (a / 1e3).toFixed(0) + "k" : a >= 1e4 ? (a / 1e3).toFixed(1) + "k" : fmt(a)); };
+const plus = n => n == null ? "–" : n > 0 ? "+" + fmt(n) : `<span class="zero">0</span>`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dur = s => { if (s == null) return "–"; if (s < 60) return "<1m"; const m = Math.round(s / 60);
+  if (m < 60) return m + "m"; if (m < 1440) return Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+  const h = Math.round(s / 3600); return Math.floor(h / 24) + "d" + (h % 24 ? " " + (h % 24) + "h" : ""); };
+const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const hm = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const day = t => new Date(t * 1000).toLocaleDateString([], { weekday: "short" });
+const medal = r => r <= 3 ? `<span class="medal m${r}">${r}</span>` : `<span class="rank">${r}</span>`;
+const bar = (v, max) => `<span class="bar"><i style="width:${max > 0 ? Math.max(2, 100 * v / max) : 0}%"></i></span>`;
+const avatar = p => p.avatar ? `<img src="${esc(p.avatar)}" alt="" loading="lazy">` : `<span class="noimg"></span>`;
+const mv = d => d > 0 ? `<span class="mv up" title="${d} places up since the block started">▲${d}</span>` : d < 0 ? `<span class="mv down" title="${-d} places down since the block started">▼${-d}</span>` : "";
+function store(k, v) { try { if (v === undefined) return localStorage.getItem("gb_" + k); localStorage.setItem("gb_" + k, v); } catch { return null; } }
+
+/* ---------- blocks ---------- */
+let S = null, L = [], P = [], byId = {};
+const nowS = () => Date.now() / 1000;
+const blockOf = t => t < S.blocks.first ? 0 : Math.floor((t - S.blocks.first) / S.blocks.every) + 1;
+const bStart = k => S.blocks.first + (k - 1) * S.blocks.every;
+const bEnd = k => bStart(k) + S.blocks.len;
+const nBlocks = () => S.season.finish ? Math.max(1, Math.floor((S.season.finish - 1 - S.blocks.first) / S.blocks.every) + 1) : null;
+/* points at the end of block k (1-based), carrying the last reading forward; null before we saw them */
+function endAt(x, k) {
+  for (let j = Math.min(k, x.e.length) - 1; j >= 0; j--) if (x.e[j] != null) return x.e[j];
+  return null;
+}
+const got = (x, k) => k >= 1 && k <= x.b.length ? x.b[k - 1] : null;  // points scored in block k (null = unknown)
+function bestBlock(x) { let best = null; x.b.forEach((v, i) => { if (v != null && (!best || v > best[1])) best = [i + 1, v]; }); return best; }
+function avgBlock(x, upto) { const v = x.b.slice(0, upto).filter(v => v != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+
+/* ---------- data ---------- */
+let liveUrl = null, liveConfigChecked = false, liveBackoffUntil = 0, lastTag = "", gotAt = 0;
+async function fetchState() {
+  if (!liveConfigChecked) {
+    liveConfigChecked = true;
+    try { const r = await fetch("live.json", { cache: "no-cache" }); if (r.ok) liveUrl = (await r.json()).state || null; } catch {}
+  }
+  if (liveUrl && Date.now() > liveBackoffUntil) {
+    // A round is read on every minute; until the next one is due there's
+    // nothing new (and GitHub allows ~60 fresh reads an hour per visitor).
+    if (S && Date.now() - gotAt < 45000) return null;
+    try {
+      const r = await fetch(liveUrl, { cache: "no-cache", headers: { Accept: "application/vnd.github.raw+json" } });
+      if (r.ok) return r;
+      if (r.status === 403 || r.status === 429) {
+        const reset = +r.headers.get("X-RateLimit-Reset");
+        liveBackoffUntil = reset ? reset * 1000 + 2000 : Date.now() + 10 * 60000;
+      }
+    } catch {}
+  }
+  return fetch("state.json", { cache: "no-cache" });
+}
+async function unpack(r) {
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 0x7B || b[0] === 0x5B) return JSON.parse(new TextDecoder().decode(b));
+  let x = (0x5C9E13A7 ^ (b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24)) >>> 0 || 1;
+  const d = b.slice(4);
+  for (let i = 0; i < d.length; i++) { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; d[i] ^= x & 0xFF; }
+  let text;
+  try { text = await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate"))).text(); }
+  catch { const { unzlibSync } = await import("https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"); text = new TextDecoder().decode(unzlibSync(d)); }
+  return JSON.parse(text);
+}
+async function load() {
+  const st = document.getElementById("status");
+  try {
+    const r = await fetchState();
+    if (!r) return;
+    const tag = (r.headers.get("ETag") || "") + r.url;
+    if (S && tag && tag === lastTag) return;
+    const s = await unpack(r);
+    if (!s.ready) { st.textContent = "warming up…"; return; }
+    lastTag = tag; gotAt = Date.now(); S = s; L = s.leagues; P = s.players; byId = Object.fromEntries(L.map(x => [x.id, x]));
+    st.className = ""; render();
+  } catch (e) { st.textContent = "update failed, retrying (" + (e && e.message || e) + ")"; st.className = "err"; }
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  document.getElementById("status").textContent = "data from " + new Date(S.updated * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  document.getElementById("season").textContent = (S.season.title || S.season.id || "") +
+    (S.season.finish ? " · ends " + new Date(S.season.finish * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  tick(); renderKpis(); renderPodium(); renderLeagues(); renderRates(); renderRace(); renderBlockSel(); renderPlayers(); if (panelId) panelMode === "player" ? openPlayer(panelUid, panelId, true) : openPanel(panelId, true);
+}
+
+/* the block clock, every second */
+let lastPhase = null;
+function tick() {
+  if (!S) return;
+  const t = nowS(), k = blockOf(t), on = k >= 1 && t < bEnd(k), n = nBlocks();
+  if (lastPhase !== null && lastPhase !== k + ":" + on) { lastPhase = k + ":" + on; render(); return; }  // a block started or ended
+  lastPhase = k + ":" + on;
+  const el = document.getElementById("clock"), next = k + 1, fin = S.season.finish;
+  el.className = "clock" + (on ? " on" : "");
+  let state, big, what, frac;
+  if (fin && t >= fin) { state = "Season over"; big = "Final"; what = "The season has finished."; frac = 1; }
+  else if (on) { state = `<span class="dot"></span>Block ${k}${n ? " of " + n : ""} is on`; big = clock(bEnd(k) - t) + " left";
+    what = `Scoring until ${hm(bEnd(k))}. Next block at ${hm(bStart(next))}.`; frac = (t - bStart(k)) / S.blocks.len; }
+  else if (n && next > n) { state = "Last block done"; big = clock(fin - t); what = "until the season ends"; frac = 1; }
+  else { state = k >= 1 ? `Between blocks · block ${k} done` : "Before the first block"; big = clock(bStart(next) - t);
+    what = `until block ${next}${n ? " of " + n : ""} starts at ${hm(bStart(next))} (45 minutes of scoring)`;
+    const from = k >= 1 ? bEnd(k) : bStart(next) - S.blocks.every + S.blocks.len; frac = (t - from) / (bStart(next) - from); }
+  el.innerHTML = `<div><div class="state">${state}</div><div class="big">${big}</div></div><div class="what">${what}</div>`;
+  document.getElementById("prog").style.width = Math.max(0, Math.min(100, 100 * frac)).toFixed(1) + "%";
+  // today's blocks around now
+  const sc = [], from = Math.max(1, k - 3), to = n ? Math.min(n, from + 11) : from + 11;
+  for (let j = from; j <= to; j++) sc.push(`<span class="${j < k || (j === k && !on) ? "done" : j === k ? "now" : ""}" title="Block ${j}: ${hm(bStart(j))}–${hm(bEnd(j))}">${j === k && on ? "● " : ""}#${j} ${day(bStart(j))} ${hm(bStart(j))}</span>`);
+  document.getElementById("sched").innerHTML = sc.join("");
+}
+setInterval(tick, 1000);
+
+/* which block the tables show: the one on now, else the last one played */
+const shownBlock = () => Math.max(1, Math.min(blockOf(nowS()), L.length ? L[0].b.length : 1));
+const isOn = () => { const t = nowS(), k = blockOf(t); return k >= 1 && t < bEnd(k); };
+const colName = k => isOn() && k === blockOf(nowS()) ? "This block" : `Block ${k}`;
+
+function renderKpis() {
+  const k = shownBlock(), lead = L[0];
+  const blockTotal = L.reduce((a, x) => a + (got(x, k) || 0), 0);
+  const bestNow = [...L].sort((a, b) => (got(b, k) || 0) - (got(a, k) || 0))[0];
+  let rec = null; L.forEach(x => x.b.forEach((v, i) => { if (v != null && (!rec || v > rec[1])) rec = [x, v, i + 1]; }));
+  document.getElementById("kpis").innerHTML = [
+    ["Leader", lead ? esc(lead.name) : "–", lead ? `${fmt(lead.pts)} points` : ""],
+    [colName(k) + " (top " + L.length + ")", fmt(blockTotal), `points scored${isOn() ? " so far" : ""} · block ${k}`],
+    [`Best in block ${k}`, bestNow && got(bestNow, k) ? esc(bestNow.name) : "–", bestNow && got(bestNow, k) ? `+${fmt(got(bestNow, k))}` : "no points yet"],
+    ["Best block ever", rec ? esc(rec[0].name) : "–", rec ? `+${fmt(rec[1])} in block ${rec[2]}` : ""],
+    ["Leagues", fmt(S.total_leagues), `in the season · top ${L.length} shown`],
+  ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+}
+function renderPodium() {
+  const k = shownBlock(), c = ["var(--gold)", "var(--silver)", "var(--bronze)"];
+  document.getElementById("podium").innerHTML = L.slice(0, 3).map((x, i) => {
+    const b = bestBlock(x);
+    return `<div class="pod" style="--c:${c[i]}" data-id="${esc(x.id)}"><div class="place">${["1ST", "2ND", "3RD"][i]}</div>
+      <div class="name">${esc(x.name)}</div><div class="big">${fmt(x.pts)}</div>
+      <div class="line"><span>${colName(k)}</span><b>${liveBlockNo() === k ? plus(Math.round(leagueLiveOf(x, k)?.live ?? got(x, k))) : plus(got(x, k))}</b></div>
+      <div class="line"><span>Best block</span><span>${b ? `+${fmt(b[1])} (#${b[0]})` : "–"}</span></div>
+      <div class="line"><span>${i ? "Behind 1st" : "Ahead of 2nd"}</span><span>${i ? fmt(L[0].pts - x.pts) : L[1] ? fmt(x.pts - L[1].pts) : "–"}</span></div></div>`;
+  }).join("");
+  document.querySelectorAll(".pod").forEach(e => e.onclick = () => openPanel(e.dataset.id));
+}
+
+/* ---------- leagues table ---------- */
+let lAll = false, lq = "", lsort = "pts";
+document.getElementById("lq").oninput = e => { lq = e.target.value.trim().toLowerCase(); renderLeagues(); };
+document.getElementById("lall").onclick = () => { lAll = !lAll; renderLeagues(); };
+function renderLeagues() {
+  const k = shownBlock(), on = isOn();
+  // places when block k started (from the points at the end of block k-1)
+  const before = new Map(L.map(x => [x, k > 1 ? endAt(x, k - 1) : 0]).filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]).map(([x], i) => [x.id, i + 1]));
+  const lk = liveBlockNo() === k;
+  let rows = L.map(x => { const e = lk ? leagueLiveOf(x, k) : null;
+    return { x, e, now: e && e.live != null ? Math.round(e.live) : got(x, k), prev: got(x, k - 1), best: bestBlock(x), avg: avgBlock(x, on ? k - 1 : k), moved: before.has(x.id) ? before.get(x.id) - x.rank : null }; });
+  if (lq) rows = rows.filter(r => r.x.name.toLowerCase().includes(lq));
+  const key = { pts: r => r.x.pts, now: r => r.now ?? -1, prev: r => r.prev ?? -1, best: r => r.best ? r.best[1] : -1, avg: r => r.avg ?? -1 }[lsort];
+  rows.sort((a, b) => key(b) - key(a) || a.x.rank - b.x.rank);
+  const total = rows.length, show = lAll || lq ? rows : rows.slice(0, 100), max = Math.max(1, ...L.map(x => x.pts));
+  const head = [["", "#", "l"], ["", "League", "l"], ["pts", "Points"], ["now", colName(k)], ["prev", k > 1 ? `Block ${k - 1}` : "Previous"], ["best", "Best block", "o"], ["avg", "Per block", "o"]]
+    .map(([s, l, c]) => `<th class="${c || ""} ${s ? "sort" : ""} ${s === lsort ? "sorted" : ""}" data-s="${s}">${l}</th>`).join("");
+  document.getElementById("leagues").innerHTML = `<thead><tr>${head}</tr></thead><tbody>${show.map(r => `<tr class="click" data-id="${esc(r.x.id)}">
+    <td class="l">${medal(r.x.rank)}${r.moved != null ? mv(r.moved) : ""}</td>
+    <td class="l wrap"><b>${esc(r.x.name)}</b> <span class="subl">${r.x.mem ?? "?"}/${r.x.cap ?? 4}</span></td>
+    <td><span class="stack"><span class="main">${fmt(r.x.pts)}</span>${bar(r.x.pts, max)}</span></td>
+    <td class="${on ? "livev" : ""}">${r.e ? blockCell(r.e) : plus(r.now)}</td>
+    <td>${plus(r.prev)}</td>
+    <td class="o">${r.best ? `${fmt(r.best[1])} <span class="subl">#${r.best[0]}</span>` : "–"}</td>
+    <td class="o">${r.avg != null ? fmt(r.avg) : "–"}</td></tr>`).join("")}</tbody>`;
+  document.querySelectorAll("#leagues th.sort").forEach(th => th.onclick = () => { lsort = th.dataset.s; renderLeagues(); });
+  document.querySelectorAll("#leagues tr.click").forEach(tr => tr.onclick = () => openPanel(tr.dataset.id));
+  const btn = document.getElementById("lall");
+  btn.hidden = !!lq || L.length <= 100; btn.textContent = lAll ? "Show top 100" : `Show all ${L.length}`;
+  document.getElementById("lcount").textContent = `top ${L.length} of ${fmt(S.total_leagues)}`;
+  document.getElementById("lmore").textContent = lq ? `${total} matching` : "";
+}
+
+/* ---------- live rates ---------- */
+const IDLE = 480;  // no update for this long: they've stopped scoring
+const WINS = [["last", "Latest"], ["900", "15 min"], ["1800", "30 min"], ["3600", "1 hour"]];
+let rwin = WINS.some(w => w[0] === store("rwin")) ? store("rwin") : "900", rq = "", rAll = false;
+let pins = (() => { try { return JSON.parse(store("pins") || "[]").filter(u => typeof u === "string"); } catch { return []; } })();
+const perMin = v => v == null ? "–" : fmt(v) + "/min";
+/* a player's point changes as [[time, points], ...] (the API's own times) */
+function changes(p) {
+  if (p._c) return p._c;
+  const u = p.u || [], c = [];
+  if (u.length) { let t = u[0], v = u[1]; c.push([t, v]); for (let i = 2; i + 1 < u.length; i += 2) { t += u[i]; v += u[i + 1]; c.push([t, v]); } }
+  return p._c = c;
+}
+/* points at time t, straight-line between updates (null before we saw them) */
+function ptsAt(c, t) {
+  if (!c.length || t < c[0][0]) return null;
+  for (let i = c.length - 1; i >= 0; i--) if (c[i][0] <= t) {
+    const n = c[i + 1]; return n ? c[i][1] + (n[1] - c[i][1]) * (t - c[i][0]) / (n[0] - c[i][0]) : c[i][1];
+  }
+  return null;
+}
+/* where a player's rate is measured up to: their latest update, or now if they've gone quiet */
+const edge = c => !c.length ? null : S.updated - c[c.length - 1][0] > IDLE ? S.updated : c[c.length - 1][0];
+function rateOf(p, win) {
+  const c = changes(p), E = edge(c);
+  if (E == null || c.length < 2) return null;
+  if (win === "last") { if (E !== c[c.length - 1][0]) return 0; const [a, b] = c.slice(-2); return (b[1] - a[1]) / (b[0] - a[0]) * 60; }
+  const W = +win, s = Math.max(E - W, c[0][0]);
+  if (E - s < W / 3) return null;
+  return (ptsAt(c, E) - ptsAt(c, s)) / (E - s) * 60;
+}
+function renderRates() {
+  const w = document.getElementById("rwin");
+  w.innerHTML = WINS.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === rwin}">${l}</button>`).join("");
+  w.querySelectorAll("button").forEach(b => b.onclick = () => { rwin = b.dataset.k; store("rwin", rwin); renderRates(); });
+  let rows = P.map(p => { const c = changes(p), last = c.length ? c[c.length - 1][0] : null;
+    return { p, lg: byId[p.league] || {}, r: rateOf(p, rwin), lastR: rateOf(p, "last"), last, gap: c.length > 1 ? c[c.length - 1][0] - c[c.length - 2][0] : null }; });
+  rows.sort((a, b) => (b.r ?? -1) - (a.r ?? -1) || b.p.pts - a.p.pts);
+  const place = new Map(rows.map((r, i) => [r.p.uid, i + 1]));
+  if (rq) rows = rows.filter(r => (r.p.name + " " + (r.lg.name || "")).toLowerCase().includes(rq));
+  const pinned = rows.filter(r => pins.includes(r.p.uid)), rest = rows.filter(r => !pins.includes(r.p.uid));
+  const show = [...pinned, ...(rAll || rq ? rest : rest.slice(0, 50))], max = Math.max(1, ...rows.map(r => r.r || 0));
+  const lbl = WINS.find(x => x[0] === rwin)[1];
+  document.getElementById("ratet").innerHTML = `<thead><tr><th class="l"></th><th class="l">#</th><th class="l">Player</th><th>${rwin === "last" ? "Latest update" : lbl}</th>${rwin === "last" ? "" : "<th>Latest update</th>"}<th class="o">Updated</th><th class="o">Points</th></tr></thead><tbody>${
+    show.map(r => { const idle = r.last != null && S.updated - r.last > IDLE, pin = pins.includes(r.p.uid);
+      return `<tr class="${pin ? "hl" : ""}"><td class="l"><button class="pin" data-u="${esc(r.p.uid)}" aria-pressed="${pin}" aria-label="${pin ? "Unpin" : "Pin"} ${esc(r.p.name)}" title="${pin ? "Unpin" : "Pin to compare"}" style="padding:2px 7px">${pin ? "★" : "☆"}</button></td>
+      <td class="l">${medal(place.get(r.p.uid))}</td>
+      <td class="l wrap"><div class="who">${avatar(r.p)}<div><a class="lk n" data-id="${esc(r.p.league)}" data-u="${esc(r.p.uid)}">${esc(r.p.name)}</a><small>${esc(r.lg.name || "")}</small></div></div></td>
+      <td><span class="stack"><span class="main ${idle ? "zero" : ""}">${perMin(r.r)}</span>${bar(r.r || 0, max)}</span></td>
+      ${rwin === "last" ? "" : `<td class="${idle ? "zero" : ""}">${idle ? "idle" : perMin(r.lastR)}${r.gap && !idle ? ` <span class="subl">over ${dur(r.gap)}</span>` : ""}</td>`}
+      <td class="o subl">${r.last ? dur(S.updated - r.last) + " ago" : "–"}</td>
+      <td class="o">${fmt(r.p.pts)}</td></tr>`; }).join("")}</tbody>`;
+  document.querySelectorAll("#ratet .pin").forEach(b => b.onclick = () => {
+    const u = b.dataset.u; pins = pins.includes(u) ? pins.filter(x => x !== u) : [...pins, u].slice(-8);
+    store("pins", JSON.stringify(pins)); renderRates(); });
+  document.querySelectorAll("#ratet a.lk").forEach(a => a.onclick = () => openPlayer(a.dataset.u, a.dataset.id));
+  const btn = document.getElementById("rall");
+  btn.hidden = !!rq || rest.length <= 50; btn.textContent = rAll ? "Show top 50" : `Show all ${P.length}`;
+  const clr = document.getElementById("rclear"); clr.hidden = !pins.length;
+  document.getElementById("rmore").textContent = rq ? `${rows.length} matching` : pins.length ? "" : "Pin up to 8 players with ☆ to compare them; until then the chart shows the 5 fastest.";
+  renderRateChart(rows);
+}
+document.getElementById("rq").oninput = e => { rq = e.target.value.trim().toLowerCase(); renderRates(); };
+document.getElementById("rall").onclick = () => { rAll = !rAll; renderRates(); };
+document.getElementById("rclear").onclick = () => { pins = []; store("pins", "[]"); renderRates(); };
+let rateRows = [];
+function renderRateChart(rows) {
+  if (rows) rateRows = rows;
+  const box = document.getElementById("rchart"), svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  const byU = new Map(P.map(p => [p.uid, p]));
+  let who = pins.map(u => byU.get(u)).filter(Boolean);
+  if (!who.length) who = [...P].map(p => [p, rateOf(p, rwin)]).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p]) => p);
+  const cols = who.map((_, i) => `var(--s${i + 1})`);
+  const t1 = S.updated, t0 = t1 - 2 * 3600;
+  // each update's rate, as steps: [[from, to, per minute], ...]
+  const steps = who.map(p => { const c = changes(p), out = [];
+    for (let i = 1; i < c.length; i++) if (c[i][0] > t0) out.push([Math.max(c[i - 1][0], t0), c[i][0], (c[i][1] - c[i - 1][1]) / (c[i][0] - c[i - 1][0]) * 60]);
+    const last = c[c.length - 1]; if (last && t1 - last[0] > IDLE) out.push([Math.max(last[0], t0), t1, 0]);
+    return out; });
+  const W = svg.clientWidth || 700, H = 180, m = { l: 52, r: 10, t: 8, b: 22 };
+  let hi = 1; steps.forEach(s => s.forEach(x => hi = Math.max(hi, x[2]))); hi *= 1.1;
+  const X = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r), Y = v => H - m.b - Math.max(0, v) / hi * (H - m.t - m.b);
+  let g = "";
+  for (let i = 0; i <= 3; i++) { const v = hi * i / 3; g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
+  for (let t = Math.ceil(t0 / 1800) * 1800; t <= t1; t += 1800) g += `<text class="axis" x="${X(t)}" y="${H - 6}" text-anchor="middle">${hm(t)}</text>`;
+  steps.forEach((s, i) => {
+    const pts = []; s.forEach(([a, b, v]) => { pts.push(`${X(a).toFixed(1)},${Y(v).toFixed(1)}`, `${X(b).toFixed(1)},${Y(v).toFixed(1)}`); });
+    if (pts.length) g += `<polyline fill="none" stroke="${cols[i]}" stroke-width="2" stroke-linejoin="round" points="${pts.join(" ")}"/>`;
+  });
+  g += `<line class="rx" stroke="var(--text-2)" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  document.getElementById("rclegend").innerHTML = who.length ? who.map((p, i) => `<span><i style="background:${cols[i]}"></i>${esc(p.name)}</span>`).join("") + `<span>· points per minute, each update, last 2 hours</span>` : "<span>No one has scored in the last 2 hours.</span>";
+  const xh = svg.querySelector(".rx");
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), t = Math.round(t0 + ((e.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (t1 - t0));
+    if (t < t0 || t > t1) { tip.style.display = "none"; return; }
+    xh.setAttribute("x1", X(t)); xh.setAttribute("x2", X(t)); xh.setAttribute("visibility", "visible");
+    const at = who.map((p, i) => [p, i, (steps[i].find(([a, b]) => a <= t && t <= b) || [])[2]]).filter(x => x[2] != null).sort((a, b) => b[2] - a[2]);
+    tip.innerHTML = `<b>${new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</b><br>` + (at.length ? at.map(([p, i, v]) => `<span style="color:${cols[i]}">■</span> ${esc(p.name)} ${perMin(v)}`).join("<br>") : "no updates around then");
+    tip.style.display = "block"; tip.style.left = Math.max(0, Math.min(X(t) * r.width / W + 12, r.width - tip.offsetWidth - 4)) + "px"; tip.style.top = "6px";
+  };
+  svg.onpointerleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+}
+
+/* ---------- race chart ---------- */
+let rtab = store("rtab") === "block" ? "block" : "total";
+function renderRace() {
+  const tabs = document.getElementById("rtabs");
+  tabs.innerHTML = [["total", "Total points"], ["block", "Points per block"]].map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === rtab}">${l}</button>`).join("");
+  tabs.querySelectorAll("button").forEach(b => b.onclick = () => { rtab = b.dataset.k; store("rtab", rtab); renderRace(); });
+  const box = document.getElementById("chart"), svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  const cur = L.length ? L[0].b.length : 0, top = L.slice(0, 10);
+  const cols = top.map((_, i) => `var(--s${i + 1})`);
+  if (cur < 1) { svg.innerHTML = ""; return; }
+  // x: 0 (start) .. cur; total = points at the end of each block (the latest = now)
+  const series = top.map(x => {
+    const pts = [];
+    if (rtab === "total") { pts.push([0, 0]); for (let k = 1; k <= cur; k++) { const v = k === cur ? x.pts : endAt(x, k); if (v != null) pts.push([k, v]); } }
+    else for (let k = 1; k <= cur; k++) { const v = got(x, k); if (v != null) pts.push([k, v]); }
+    return pts;
+  });
+  const W = svg.clientWidth || 700, H = 280, m = { l: 56, r: 12, t: 10, b: 26 };
+  const x0 = rtab === "total" ? 0 : 1, x1 = Math.max(cur, x0 + 1);
+  let hi = 1; series.forEach(s => s.forEach(([, v]) => hi = Math.max(hi, v))); hi *= 1.05;
+  const X = k => m.l + (k - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - v / hi * (H - m.t - m.b);
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = hi * i / 4; g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
+  const step = Math.max(1, Math.ceil((x1 - x0) / (W < 500 ? 5 : 12)));
+  for (let k = x0; k <= x1; k += step) g += `<text class="axis" x="${X(k)}" y="${H - 7}" text-anchor="middle">${k === 0 ? "start" : "#" + k}</text>`;
+  series.forEach((s, i) => {
+    if (rtab === "total" || s.length > 1) g += `<polyline fill="none" stroke="${cols[i]}" stroke-width="${i < 3 ? 2.5 : 1.5}" stroke-linejoin="round" points="${s.map(([k, v]) => `${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`;
+    s.forEach(([k, v]) => { if (rtab === "block" || s.length < 3) g += `<circle cx="${X(k).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="${cols[i]}"/>`; });
+  });
+  g += `<line class="rx" stroke="var(--text-2)" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  document.getElementById("rlegend").innerHTML = top.map((x, i) => `<span><i style="background:${cols[i]}"></i>${esc(x.name)}</span>`).join("");
+  const xh = svg.querySelector(".rx");
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), k = Math.max(x0, Math.min(x1, Math.round(x0 + ((e.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (x1 - x0))));
+    xh.setAttribute("x1", X(k)); xh.setAttribute("x2", X(k)); xh.setAttribute("visibility", "visible");
+    const rows = top.map((x, i) => [x, i, (series[i].find(p => p[0] === k) || [])[1]]).filter(r => r[2] != null).sort((a, b) => b[2] - a[2]);
+    tip.innerHTML = `<b>${k === 0 ? "Start" : `${rtab === "total" ? "After block" : "Block"} ${k}${k === cur && isOn() ? " (on now)" : ""}`}</b>${k ? ` · ${day(bStart(k))} ${hm(bStart(k))}` : ""}<br>` +
+      rows.map(([x, i, v]) => `<span style="color:${cols[i]}">■</span> ${esc(x.name)} ${fmt(v)}`).join("<br>");
+    tip.style.display = "block";
+    tip.style.left = Math.max(0, Math.min(X(k) * r.width / W + 12, r.width - tip.offsetWidth - 4)) + "px"; tip.style.top = "8px";
+  };
+  svg.onpointerleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+}
+
+/* ---------- block results ---------- */
+let bsel = null;
+function renderBlockSel() {
+  const cur = L.length ? L[0].b.length : 0, sel = document.getElementById("bsel");
+  if (bsel == null || bsel > cur) bsel = cur;
+  sel.innerHTML = Array.from({ length: cur }, (_, i) => cur - i).map(k => `<option value="${k}" ${k === bsel ? "selected" : ""}>Block ${k} · ${day(bStart(k))} ${hm(bStart(k))}${k === cur && isOn() ? " (on now)" : ""}</option>`).join("");
+  sel.onchange = e => { bsel = +e.target.value; renderBlock(); };
+  renderBlock();
+}
+/* Live estimate for player p in block k, at the same moment T for everyone:
+   reported + rate x unreported time (capped at IDLE), and the projection to
+   the end of the block's scoring.  Offline players get no extra. */
+let bwho = store("bwho") === "leagues" ? "leagues" : "players";
+let bview = ["rep", "live", "proj"].includes(store("bview")) ? store("bview") : "live";
+let brate = ["last", "900", "block"].includes(store("brate")) ? store("brate") : "900";
+let bq = "", bAll = false, bHideOff = store("boff") === "1";
+/* per minute, from this block's reports only (time before the block, when
+   nobody scores, would drag it down: tested on past blocks, that made
+   projections 25-30% low early on; this way they're typically 2-5% off) */
+function blockRate(p, k, basis) {
+  const c = changes(p).filter(x => x[0] >= bStart(k));
+  if (c.length < 2) return null;
+  const n = c.length - 1, E = S.updated - c[n][0] > IDLE ? S.updated : c[n][0];
+  const latest = E !== c[n][0] ? 0 : (c[n][1] - c[n - 1][1]) / (c[n][0] - c[n - 1][0]) * 60;
+  if (basis === "last") return latest;
+  const s = basis === "block" ? c[0][0] : Math.max(E - 900, c[0][0]);
+  if (E - s < 180) return latest;
+  return (ptsAt(c, E) - ptsAt(c, s)) / (E - s) * 60;
+}
+function liveOf(p, k) {
+  const rep = got(p, k), c = changes(p), T = S.updated, s0 = bStart(k), e = bEnd(k);
+  const lastT = c.length ? c[c.length - 1][0] : null;
+  const active = lastT != null && T - lastT <= IDLE && lastT > s0 - IDLE;
+  const inN = c.filter(x => x[0] >= s0).length, br = blockRate(p, k, brate);
+  let status;
+  if (rep == null) status = "new";
+  // no rate yet this block (it takes two reports, ~5 min apart): say so rather than guess
+  else if (T < e && (inN ? active && br == null : T - s0 <= IDLE)) status = "wait";
+  else if (active && T <= e + IDLE) status = "on";
+  else if (rep > 0) status = "off";
+  else status = "idle";
+  if (rep == null || status === "wait") return { p, rep, live: null, proj: null, r: null, status, lastT };
+  const r = Math.max(0, br || 0);
+  const H = Math.min(T, e), unrep = active && lastT < H ? Math.min(H - lastT, IDLE) : 0;
+  const live = rep + r * unrep / 60;
+  const proj = live + (active && T < e ? r * (e - T) / 60 : 0);
+  return { p, rep, live, proj, r: status === "on" ? r : 0, status, lastT };
+}
+/* the block whose points are still coming in (estimates apply), else null */
+function liveBlockNo() {
+  if (!S) return null;
+  const T = S.updated, k = blockOf(T);
+  return k >= 1 && T <= bEnd(k) + IDLE + 120 ? k : null;
+}
+/* a league's block k from its members (top 100 leagues), else reported only */
+function leagueLiveOf(x, k) {
+  const rep = got(x, k);
+  if (rep == null) return null;
+  const mem = P.filter(p => p.league === x.id).map(p => liveOf(p, k));
+  if (!mem.length) return { x, rep, live: null, proj: null, r: null, status: "totals", on: 0, n: x.mem, lastT: null };
+  const lastT = Math.max(0, ...mem.map(m => m.lastT || 0)) || null;
+  const on = mem.filter(m => m.status === "on").length, wait = mem.filter(m => m.status === "wait").length;
+  if (wait) return { x, rep, live: null, proj: null, r: null, status: "wait", on, wait, n: mem.length, lastT };
+  const add = f => mem.reduce((a, m) => a + (m.rep == null ? 0 : f(m) - m.rep), 0);
+  return { x, rep, live: rep + add(m => m.live), proj: rep + add(m => m.proj), r: mem.reduce((a, m) => a + m.r, 0),
+           status: on ? "on" : rep > 0 ? "off" : "idle", on, n: mem.length, lastT };
+}
+const upd = t => !t ? "no report yet" : liveBlockNo() && t < bStart(liveBlockNo()) ? `no report yet this block (last ${dur(S.updated - t)} ago)` : `updated ${dur(S.updated - t)} ago`;
+const waitTip = "The game reports each player about every 5 minutes; a rate (and so an estimate) needs two reports this block";
+/* block k points for a table cell: projected now while the block's live (reported underneath) */
+function blockCell(e) {
+  if (!e || e.rep == null) return "–";
+  if (e.status === "wait") return `<span class="stack"><span title="What the game has reported">${plus(e.rep)}</span><span class="est wait" title="${waitTip}">waiting for data · ${upd(e.lastT)}</span></span>`;
+  if (e.live == null || Math.round(e.live) <= e.rep) return plus(e.rep);
+  return `<span class="stack"><span title="Projected now: everyone at the same moment">${plus(e.live)}</span><span class="est" title="What the game has reported">${fmt(e.rep)} reported</span></span>`;
+}
+const chip = (st, lastT) => ({
+  on: `<span class="chip on" title="Reported in the last 8 minutes">scoring</span>`,
+  off: `<span class="chip off" title="No report for 8+ minutes">offline${lastT ? " " + dur(S.updated - lastT) : ""}</span>`,
+  idle: `<span class="chip idle" title="No points this block">not playing</span>`,
+  new: `<span class="chip new" title="Only read from part-way through this block">joined late</span>`,
+  wait: `<span class="chip new" title="${waitTip}">waiting</span>`,
+}[st] || "");
+function renderBlock() {
+  const k = bsel; if (!k) return;
+  const T = S.updated, e = bEnd(k), cur = blockOf(T), liveBlock = k === cur && T <= e + IDLE + 120;
+  const view = liveBlock ? bview : "rep";
+  // controls
+  const seg = (id, opts, val, set) => { const el = document.getElementById(id);
+    el.innerHTML = opts.map(([v, l, tip]) => `<button data-v="${v}" aria-pressed="${v === val}" ${tip ? `title="${tip}"` : ""}>${l}</button>`).join("");
+    el.querySelectorAll("button").forEach(b => b.onclick = () => set(b.dataset.v)); };
+  seg("bwho", [["players", "Players"], ["leagues", "Leagues"]], bwho, v => { bwho = v; store("bwho", v); renderBlock(); });
+  document.getElementById("bview").hidden = !liveBlock; document.getElementById("bratew").hidden = !liveBlock;
+  seg("bview", [["rep", "Reported", "What the game has reported so far"], ["live", "Projected now", "Everyone's points right now, at the same moment (the game reports each player at a different time)"], ["proj", "Projected final", "Estimated total at the end of the block"]], bview, v => { bview = v; store("bview", v); renderBlock(); });
+  const rs = document.getElementById("brate");
+  rs.innerHTML = [["last", "Latest report"], ["900", "Last 15 min"], ["block", "This block"]].map(([v, l]) => `<option value="${v}" ${v === brate ? "selected" : ""}>${l}</option>`).join("");
+  rs.onchange = () => { brate = rs.value; store("brate", brate); renderBlock(); };
+  const off = document.getElementById("boff"); off.checked = bHideOff; off.onchange = () => { bHideOff = off.checked; store("boff", bHideOff ? "1" : "0"); renderBlock(); };
+  // rows
+  const pl = new Map(P.map(p => [p.uid + "|" + p.league, liveOf(p, k)]));
+  let rows;
+  if (bwho === "players") rows = [...pl.values()].filter(x => x.rep != null || liveBlock);
+  else rows = L.map(x => leagueLiveOf(x, k)).filter(Boolean);
+  rows = rows.filter(r => r.rep || r.status === "on" || r.status === "new");
+  const val = r => r[view] ?? r.rep ?? -1;
+  const repOrder = new Map([...rows].sort((a, b) => (b.rep ?? -1) - (a.rep ?? -1)).map((r, i) => [r, i + 1]));
+  rows.sort((a, b) => val(b) - val(a) || (b.rep ?? -1) - (a.rep ?? -1));
+  const place = new Map(rows.map((r, i) => [r, i + 1]));
+  const name = r => r.x ? r.x.name : r.p.name + " " + ((byId[r.p.league] || {}).name || "");
+  let shown = rows;
+  if (bHideOff) shown = shown.filter(r => r.status === "on" || r.status === "totals");
+  if (bq) shown = shown.filter(r => name(r).toLowerCase().includes(bq));
+  const total = shown.length; if (!bAll && !bq) shown = shown.slice(0, 25);
+  // summary
+  const ps = [...pl.values()], scoring = ps.filter(x => x.status === "on").length, offN = ps.filter(x => x.status === "off").length, waitN = ps.filter(x => x.status === "wait").length;
+  const sumOf = f => rows.reduce((a, r) => a + (f(r) || 0), 0);
+  document.getElementById("bsum").innerHTML = liveBlock ? [
+    T < e ? `Block ${k} · <b>${clock(e - T)}</b> of scoring left` : `Block ${k} ended ${hm(e)} · last reports still coming in`,
+    `estimates for <b>${new Date(T * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</b>, the same moment for everyone`,
+    `<b>${scoring}</b> scoring${waitN ? ` · <b>${waitN}</b> waiting for data` : ""} · <b>${offN}</b> offline`,
+    bwho === "players" ? `players shown: <b>${fmt(sumOf(r => r[view] ?? r.rep))}</b> ${{ rep: "reported", live: "projected now", proj: "projected final" }[view]}${view !== "rep" && waitN ? " (reported for those waiting)" : ""}` : "",
+  ].filter(Boolean).map(s => `<span>${s}</span>`).join("") : `<span>Block ${k} · final (${day(bStart(k))} ${hm(bStart(k))}–${hm(e)})</span>`;
+  // table
+  const cols = liveBlock
+    ? [["rep", "Reported"], ["live", "Projected now"], ["proj", "Projected final"]]
+    : [["rep", "Points"]];
+  const pick = c => c === view ? "pick" : "";
+  const head = `<th class="l">#</th><th class="l">${bwho === "players" ? "Player" : "League"}</th>${cols.map(([c, l]) => `<th class="${pick(c)} ${c !== view ? "o" : ""}">${l}</th>`).join("")}` +
+    (liveBlock ? `<th class="o">Rate</th><th class="o">${bwho === "players" ? "Last report" : "Scoring"}</th>` : "");
+  const body = shown.map(r => {
+    const pl2 = place.get(r), mvd = liveBlock && view !== "rep" ? repOrder.get(r) - pl2 : 0;
+    const who = r.x
+      ? `<b>${esc(r.x.name)}</b> <span class="subl">#${r.x.rank}</span>${liveBlock ? chip(r.status === "totals" ? "" : r.status) + (r.status === "totals" ? `<span class="chip idle" title="Outside the top 100: no player detail">totals only</span>` : "") : ""}`
+      : `<div class="who">${avatar(r.p)}<div><span class="n">${esc(r.p.name)}</span>${liveBlock ? chip(r.status, r.lastT) : ""}<small>${esc((byId[r.p.league] || {}).name || "")}</small></div></div>`;
+    return `<tr class="click" data-id="${esc(r.x ? r.x.id : r.p.league)}" ${r.p ? `data-u="${esc(r.p.uid)}"` : ""}>
+      <td class="l">${medal(pl2)}${mvd ? mv(mvd).replace("since the block started", "against the reported order") : ""}</td>
+      <td class="l wrap">${who}</td>
+      ${cols.map(([c]) => `<td class="${pick(c)} ${c !== view ? "o" : ""}">${r[c] == null ? (r.status === "wait" && c !== "rep" ? `<span class="wait" title="${waitTip}">waiting for data</span>` : "–") : fmt(r[c])}${c !== "rep" && r[c] != null && r.rep != null && Math.round(r[c] - r.rep) > 0 ? `<div class="est">+${fmt(r[c] - r.rep)}</div>` : ""}</td>`).join("")}
+      ${liveBlock ? `<td class="o">${r.status === "on" ? perMin(r.r) : r.status === "wait" ? `<span class="wait">waiting</span>` : "–"}</td><td class="o subl">${r.x ? (r.status === "totals" ? "–" : `${r.on}/${r.n}${r.lastT ? `<div class="est">${upd(r.lastT)}</div>` : ""}`) : r.lastT ? dur(T - r.lastT) + " ago" : "–"}</td>` : ""}</tr>`;
+  }).join("");
+  document.getElementById("btable").innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body ||
+    `<tr><td class="l muted" colspan="8">${bq ? "No matches" : "No points in this block yet"}</td></tr>`}</tbody>`;
+  document.querySelectorAll("#btable tr.click").forEach(tr => tr.onclick = () => tr.dataset.u ? openPlayer(tr.dataset.u, tr.dataset.id) : openPanel(tr.dataset.id));
+  const more = document.getElementById("bmore");
+  more.hidden = !!bq || total <= 25; more.textContent = bAll ? "Show top 25" : `Show all ${total}`;
+  more.onclick = () => { bAll = !bAll; renderBlock(); };
+}
+document.getElementById("bq").oninput = e => { bq = e.target.value.trim().toLowerCase(); renderBlock(); };
+
+/* ---------- players ---------- */
+let pAll = false, pq = "", psort = "pts";
+document.getElementById("pq").oninput = e => { pq = e.target.value.trim().toLowerCase(); renderPlayers(); };
+document.getElementById("pall").onclick = () => { pAll = !pAll; renderPlayers(); };
+function renderPlayers() {
+  const k = shownBlock(), on = isOn(), t = S.updated;
+  const lk = liveBlockNo() === k;
+  let rows = P.map((p, i) => { const e = lk ? liveOf(p, k) : null;
+    return { p, e, r: i + 1, lg: byId[p.league] || {}, now: e && e.live != null ? Math.round(e.live) : got(p, k), prev: got(p, k - 1), best: bestBlock(p),
+      played: p.b.filter(v => v > 0).length, seen: p.b.filter(v => v != null).length }; });
+  if (pq) rows = rows.filter(r => (r.p.name + " " + (r.lg.name || "")).toLowerCase().includes(pq));
+  const key = { pts: r => r.p.pts, now: r => r.now ?? -1, prev: r => r.prev ?? -1, best: r => r.best ? r.best[1] : -1, played: r => r.played }[psort];
+  rows.sort((a, b) => key(b) - key(a) || a.r - b.r);
+  const show = pAll || pq ? rows : rows.slice(0, 100), max = Math.max(1, ...P.map(p => p.pts));
+  const head = [["", "#", "l"], ["", "Player", "l"], ["pts", "Points"], ["now", colName(k)], ["prev", k > 1 ? `Block ${k - 1}` : "Previous"], ["best", "Best block", "o"], ["played", "Blocks scored", "o"], ["", "Last points", "o"]]
+    .map(([s, l, c]) => `<th class="${c || ""} ${s ? "sort" : ""} ${s === psort ? "sorted" : ""}" data-s="${s}">${l}</th>`).join("");
+  document.getElementById("players").innerHTML = `<thead><tr>${head}</tr></thead><tbody>${show.map(r => `<tr class="click" data-id="${esc(r.p.league)}" data-u="${esc(r.p.uid)}">
+    <td class="l">${medal(r.r)}</td>
+    <td class="l wrap"><div class="who">${avatar(r.p)}<div><span class="n">${esc(r.p.name)}</span><small>${esc(r.lg.name || "")} · #${r.lg.rank ?? "?"}</small></div></div></td>
+    <td><span class="stack"><span class="main">${fmt(r.p.pts)}</span>${bar(r.p.pts, max)}</span></td>
+    <td class="${on ? "livev" : ""}">${r.e ? blockCell(r.e) : plus(r.now)}</td><td>${plus(r.prev)}</td>
+    <td class="o">${r.best ? `${fmt(r.best[1])} <span class="subl">#${r.best[0]}</span>` : "–"}</td>
+    <td class="o">${r.played}/${r.seen}</td>
+    <td class="o subl">${r.p.gain_t ? dur(t - r.p.gain_t) + " ago" : "–"}</td></tr>`).join("")}</tbody>`;
+  document.querySelectorAll("#players th.sort").forEach(th => th.onclick = () => { psort = th.dataset.s; renderPlayers(); });
+  document.querySelectorAll("#players tr.click").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.u, tr.dataset.id));
+  const btn = document.getElementById("pall");
+  btn.hidden = !!pq || P.length <= 100; btn.textContent = pAll ? "Show top 100" : `Show all ${P.length}`;
+  document.getElementById("pcount").textContent = `${fmt(P.length)} players in the top ${S.detail} leagues`;
+  document.getElementById("pmore").textContent = pq ? `${rows.length} matching` : "";
+}
+
+/* ---------- player panel ---------- */
+function rateSteps(p, t0, t1) {  // each report's rate as [from, to, per minute]; 0 once they go quiet
+  const c = changes(p), out = [];
+  for (let i = 1; i < c.length; i++) if (c[i][0] > t0 && c[i][0] - c[i - 1][0] <= 900) out.push([Math.max(c[i - 1][0], t0), c[i][0], (c[i][1] - c[i - 1][1]) / (c[i][0] - c[i - 1][0]) * 60]);
+  const last = c[c.length - 1]; if (last && t1 - last[0] > IDLE) out.push([Math.max(last[0], t0), t1, 0]);
+  return out;
+}
+const pct = (a, b) => a == null || !b ? "–" : (a >= b ? "+" : "−") + Math.abs(Math.round((a / b - 1) * 100)) + "%";
+function openPlayer(uid, lid, refresh) {
+  const p = P.find(q => q.uid === uid && q.league === lid) || P.find(q => q.uid === uid);
+  if (!p) { if (byId[lid]) openPanel(lid); return; }
+  const x = byId[p.league] || { b: [], name: "?" }, sheet = document.getElementById("psheet");
+  const top = refresh && panelMode === "player" && panelUid === p.uid ? sheet.scrollTop : 0;
+  if (!refresh) history.replaceState(null, "", "#p=" + encodeURIComponent(p.league + "|" + p.uid));
+  panelId = p.league; panelUid = p.uid; panelMode = "player";
+  document.getElementById("panel").classList.add("on"); document.body.style.overflow = "hidden";
+  const T = S.updated, k = shownBlock(), lk = liveBlockNo() === k, on = lk && T < bEnd(k), me = lk ? liveOf(p, k) : null;
+  const done = lk ? k - 1 : k, mates = P.filter(q => q.league === p.league).sort((a, b) => b.pts - a.pts);
+  const c = changes(p), lastT = c.length ? c[c.length - 1][0] : null;
+  const gaps = c.slice(1).map((q, i) => q[0] - c[i][0]).filter(g => g <= 900).slice(-20).sort((a, b) => a - b);
+  const avg = avgBlock(p, done), best = bestBlock(p);
+  const played = p.b.slice(0, done).filter(v => v > 0).length, seen = p.b.slice(0, done).filter(v => v != null).length;
+  // place in block j among a list of players (reported points): [place, out of]
+  const rankIn = (list, j, val) => { if (val == null) return null; const v = list.map(q => got(q, j)).filter(v => v != null).sort((a, b) => b - a); return [v.indexOf(val) + 1, v.length]; };
+  let ps = 0, ls = 0, ms = 0;
+  for (let j = 1; j <= done; j++) { const a = got(p, j), t = got(x, j); if (a != null && t) { ps += a; ls += t; ms++; } }
+  const teamAvg = j => { const v = mates.map(q => got(q, j)).filter(v => v != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  // this block
+  let blockKpi;
+  if (me && me.status === "wait") blockKpi = [plus(me.rep), `<span class="wait" title="${waitTip}">projection waiting for data</span> · ${upd(me.lastT)}`];
+  else if (me && me.live != null && me.status === "on") {
+    const all = P.map(q => liveOf(q, k)).filter(e => e.live != null).sort((a, b) => b.live - a.live), r = all.findIndex(e => e.p === p) + 1;
+    blockKpi = [plus(Math.round(me.live)), `${fmt(me.rep)} reported · final ≈ ${fmt(me.proj)}<br>#${r} of ${all.length} right now (projected)`];
+  } else { const v = got(p, k), rr = rankIn(P, k, v); blockKpi = [plus(v), rr && v ? `#${rr[0]} of ${rr[1]} tracked players` : "no points yet"]; }
+  const rB = lk ? blockRate(p, k, "block") : null, r15 = lk ? blockRate(p, k, "900") : null, rl = lk ? blockRate(p, k, "last") : null;
+  const lastAvg = got(p, done) != null ? got(p, done) / (S.blocks.len / 60) : null;
+  const kpis = [
+    ["Points", fmt(p.pts), `#${P.indexOf(p) + 1} of ${fmt(P.length)} tracked · #${mates.indexOf(p) + 1} of ${mates.length} in ${esc(x.name)}`],
+    [`${colName(k)}${me ? chip(me.status, me.lastT) : ""}`, blockKpi[0], blockKpi[1]],
+    lk ? ["Rate now", me && me.status === "wait" ? `<span class="wait" style="font-size:16px">waiting</span>` : perMin(rl), `latest report · last 15 min ${perMin(r15)} · whole block ${perMin(rB)}`]
+        : ["Rate", perMin(lastAvg), `average over block ${done} · no block on now`],
+    ["Per block", avg != null ? fmt(avg) : "–", `average of ${seen} finished · scored in ${played}/${seen}`],
+    ["Best block", best ? fmt(best[1]) : "–", best ? `block ${best[0]} · ${day(bStart(best[0]))} ${hm(bStart(best[0]))}` : ""],
+    ["Share of league", ls ? Math.round(ps / ls * 100) + "%" : "–", ms ? `of ${esc(x.name)}'s points over ${ms} blocks · even split ${Math.round(100 / Math.max(1, x.mem || mates.length || 4))}%` : ""],
+    ["Last report", lastT ? dur(T - lastT) + " ago" : "–", gaps.length ? `reports about every ${dur(gaps[gaps.length >> 1])}` : "no reports yet"],
+  ];
+  // recent reports, newest first
+  const repRows = [];
+  for (let i = c.length - 1; i >= 1 && repRows.length < 30; i--) {
+    const [t, v] = c[i], [t0, v0] = c[i - 1], kb = blockOf(t), inside = kb >= 1 && t0 >= bStart(kb) - 60 && t <= bEnd(kb) + IDLE;
+    repRows.push(`<tr><td class="l">${new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</td><td class="l subl">#${kb}</td>
+      <td>${fmt(v)}</td><td>+${fmt(v - v0)}</td><td class="subl">${dur(t - t0)}</td><td><b>${inside ? perMin((v - v0) / (t - t0) * 60) : `<span class="subl" title="Spans a break between blocks">–</span>`}</b></td></tr>`);
+  }
+  // block history, newest first
+  const histRows = [];
+  for (let j = Math.min(k, p.b.length); j >= 1; j--) {
+    const v = got(p, j), r = rankIn(P, j, v), rl2 = rankIn(mates, j, v), ta = teamAvg(j), live = on && j === k;
+    histRows.push(`<tr class="${live ? "hl" : ""}"><td class="l">#${j}${live ? ' <span class="chip on">now</span>' : ""}</td><td class="l subl">${day(bStart(j))} ${hm(bStart(j))}</td>
+      <td><b>${plus(v)}</b></td><td>${rl2 && v ? `${rl2[0]}/${rl2[1]}` : "–"}</td>
+      <td class="${v != null && ta && v >= ta ? "" : "zero"}">${v && ta && mates.length > 1 ? pct(v, ta) : "–"}</td><td class="o">${r && v ? `#${r[0]} <span class="subl">of ${r[1]}</span>` : "–"}</td></tr>`);
+  }
+  const pin = pins.includes(p.uid);
+  sheet.innerHTML = `<div class="ph">${avatar(p).replace("<img", '<img style="width:44px;height:44px;border-radius:50%"')}<div><h2>${esc(p.name)}</h2>
+      <div class="sub"><a class="lk" id="toLeague" title="Open the league"><b>${esc(x.name)}</b> #${x.rank ?? "?"} ›</a> · ${x.mem ?? "?"}/${x.cap ?? 4} members</div></div>
+      <button id="ppin" aria-pressed="${pin}" title="Compare in Live rates" style="margin-left:auto">${pin ? "★ Pinned" : "☆ Pin"}</button><button class="close" style="margin-left:0" aria-label="Close">✕</button></div>
+    <div class="pgrid">${kpis.map(([l, v, s2]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s2}</div></div>`).join("")}</div>
+    <section class="card"><div class="card-head"><h2>Rate, every report</h2><span class="muted" style="font-size:12.5px">points per minute · last 3 hours</span></div>
+      <div class="bchart" id="prate"><svg role="img" aria-label="Points per minute per report"></svg><div class="tip"></div></div>
+      <div class="legend"><span><i style="background:var(--live)"></i>${esc(p.name)}</span>${mates.length > 1 ? `<span><i style="background:var(--text-2);opacity:.45"></i>teammates</span>` : ""}<span>· shaded: blocks</span></div></section>
+    <section class="card"><div class="card-head"><h2>Points per block</h2></div><div class="bchart" id="pbars"><svg role="img" aria-label="Points per block"></svg><div class="tip"></div></div></section>
+    <section class="card"><div class="card-head"><h2>Every block</h2></div><div class="scroll"><table><thead><tr><th class="l">Block</th><th class="l">Started</th><th>Points</th><th title="Place within the league that block">In league</th><th title="Against the league's average member that block">vs team avg</th><th class="o" title="Place among every tracked player (top ${S.detail} leagues)">All players</th></tr></thead><tbody>${histRows.join("")}</tbody></table></div></section>
+    <section class="card"><div class="card-head"><h2>Latest reports</h2><span class="muted" style="font-size:12.5px">the game's own times</span></div>
+      ${repRows.length ? `<div class="scroll"><table><thead><tr><th class="l">Time</th><th class="l">Block</th><th>Points</th><th>Gain</th><th>Over</th><th>Rate</th></tr></thead><tbody>${repRows.join("")}</tbody></table></div>` : `<p class="explain">No point changes seen in the last 3 hours.</p>`}</section>`;
+  sheet.querySelector(".close").onclick = closePanel;
+  sheet.querySelector("#toLeague").onclick = () => openPanel(p.league, false, p.uid);
+  sheet.querySelector("#ppin").onclick = () => { pins = pins.includes(p.uid) ? pins.filter(u => u !== p.uid) : [...pins, p.uid].slice(-8); store("pins", JSON.stringify(pins)); renderRates(); openPlayer(p.uid, p.league, true); };
+  sheet.scrollTop = top;
+  drawBars(sheet.querySelector("#pbars"), p.b, on ? k : null, j => {
+    const v = got(p, j), r = rankIn(mates, j, v), ta = teamAvg(j);
+    return (r && v ? `<br>${r[0]} of ${r[1]} in the league` : "") + (ta && v != null && mates.length > 1 ? `<br>team average ${fmt(ta)} (${pct(v, ta)})` : "");
+  });
+  // rate chart: this player against teammates, with block windows shaded
+  const box = sheet.querySelector("#prate"), svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  const t1 = T, t0 = t1 - 3 * 3600, others = mates.filter(q => q !== p);
+  const mine = rateSteps(p, t0, t1), theirs = others.map(q => rateSteps(q, t0, t1));
+  const W = svg.clientWidth || 700, H = 180, m = { l: 52, r: 10, t: 8, b: 22 };
+  let hi = 1; [mine, ...theirs].forEach(st => st.forEach(z => hi = Math.max(hi, z[2]))); hi *= 1.1;
+  const X = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r), Y = v => H - m.b - Math.max(0, v) / hi * (H - m.t - m.b);
+  let g = "";
+  for (let j = Math.max(1, blockOf(t0)); j <= blockOf(t1); j++) { const a = Math.max(bStart(j), t0), b = Math.min(bEnd(j), t1);
+    if (b > a) g += `<rect x="${X(a).toFixed(1)}" width="${(X(b) - X(a)).toFixed(1)}" y="${m.t}" height="${H - m.t - m.b}" fill="var(--accent)" opacity=".07"/><text class="axis" x="${(X(a) + 4).toFixed(1)}" y="${m.t + 11}">#${j}</text>`; }
+  for (let i = 0; i <= 3; i++) { const v = hi * i / 3; g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axis" x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
+  for (let t = Math.ceil(t0 / 1800) * 1800; t <= t1; t += 1800) g += `<text class="axis" x="${X(t)}" y="${H - 6}" text-anchor="middle">${hm(t)}</text>`;
+  const line = (st, col, w, op) => { const runs = []; let cur = [], prevB = null;  // break the line where reports stop
+    st.forEach(([a, b, v]) => { if (prevB != null && a - prevB > 1) { runs.push(cur); cur = []; } cur.push(`${X(a).toFixed(1)},${Y(v).toFixed(1)}`, `${X(b).toFixed(1)},${Y(v).toFixed(1)}`); prevB = b; });
+    runs.push(cur);
+    return runs.filter(r => r.length).map(r => `<polyline fill="none" stroke="${col}" stroke-width="${w}" opacity="${op}" stroke-linejoin="round" points="${r.join(" ")}"/>`).join(""); };
+  theirs.forEach(st => g += line(st, "var(--text-2)", 1.5, .45));
+  g += line(mine, "var(--live)", 2.5, 1);
+  g += `<line class="rx" stroke="var(--text-2)" y1="${m.t}" y2="${H - m.b}" visibility="hidden"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  const xh = svg.querySelector(".rx"), at = (st, t) => (st.find(([a, b]) => a <= t && t <= b) || [])[2];
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), t = Math.round(t0 + ((e.clientX - r.left) * W / r.width - m.l) / (W - m.l - m.r) * (t1 - t0));
+    if (t < t0 || t > t1) { tip.style.display = "none"; return; }
+    xh.setAttribute("x1", X(t)); xh.setAttribute("x2", X(t)); xh.setAttribute("visibility", "visible");
+    const rows2 = [[p, at(mine, t)], ...others.map((q, i) => [q, at(theirs[i], t)])].filter(z => z[1] != null).sort((a, b) => b[1] - a[1]);
+    tip.innerHTML = `<b>${hm(t)}</b><br>` + (rows2.length ? rows2.map(([q, v]) => `${q === p ? "<b>" : ""}${esc(q.name)} ${perMin(v)}${q === p ? "</b>" : ""}`).join("<br>") : "no reports around then");
+    tip.style.display = "block"; tip.style.left = Math.max(0, Math.min(X(t) * r.width / W + 12, r.width - tip.offsetWidth - 4)) + "px"; tip.style.top = "6px";
+  };
+  svg.onpointerleave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+}
+
+/* ---------- league panel ---------- */
+let panelId = null, panelUid = null, panelMode = "league";
+function openPanel(id, refresh, uid) {
+  const x = byId[id]; if (!x) return;
+  if (!refresh) { panelUid = uid || null; history.replaceState(null, "", "#l=" + encodeURIComponent(id)); }
+  const sheet = document.getElementById("psheet"), top = refresh && panelId === id && panelMode === "league" ? sheet.scrollTop : 0;
+  panelId = id; panelMode = "league";
+  document.getElementById("panel").classList.add("on"); document.body.style.overflow = "hidden";
+  const k = shownBlock(), on = isOn(), mem = P.filter(p => p.league === id).sort((a, b) => b.pts - a.pts);
+  const b = bestBlock(x), avg = avgBlock(x, on ? k - 1 : k);
+  const lk = liveBlockNo() === k, le = lk ? leagueLiveOf(x, k) : null;
+  const meLive = new Map(lk ? mem.map(p => [p.uid, liveOf(p, k)]) : []);
+  const nowKpi = le && le.status === "wait"
+    ? `<div class="kpi"><div class="l">${colName(k)} · reported</div><div class="v">${plus(le.rep)}</div><div class="s"><span class="wait" title="${waitTip}">projection waiting for data</span> (${le.n - le.wait}/${le.n} members ready) · ${upd(le.lastT)}</div></div>`
+    : le && le.status !== "totals"
+    ? `<div class="kpi"><div class="l">${colName(k)} · projected now</div><div class="v">${plus(Math.round(le.live))}</div><div class="s">${fmt(le.rep)} reported · projected final ${fmt(le.proj)} · ${le.on}/${le.n} scoring · ${upd(le.lastT)}</div></div>`
+    : `<div class="kpi"><div class="l">${colName(k)}</div><div class="v">${plus(got(x, k))}</div><div class="s">block ${k}</div></div>`;
+  const cols = Math.min(k, 8), ks = Array.from({ length: cols }, (_, i) => k - i);
+  sheet.innerHTML = `<div class="ph"><div><h2>${esc(x.name)}</h2><div class="sub">#${x.rank} of ${fmt(S.total_leagues)} · ${x.mem ?? "?"}/${x.cap ?? 4} members</div></div><button class="close" aria-label="Close">✕</button></div>
+    <div class="pgrid">
+      <div class="kpi"><div class="l">Points</div><div class="v">${fmt(x.pts)}</div><div class="s">${x.rank > 1 ? fmt(L[x.rank - 2] ? L[x.rank - 2].pts - x.pts : null) + " behind #" + (x.rank - 1) : L[1] ? fmt(x.pts - L[1].pts) + " ahead of #2" : ""}</div></div>
+      ${nowKpi}
+      <div class="kpi"><div class="l">Best block</div><div class="v">${b ? fmt(b[1]) : "–"}</div><div class="s">${b ? "block " + b[0] : ""}</div></div>
+      <div class="kpi"><div class="l">Per block</div><div class="v">${avg != null ? fmt(avg) : "–"}</div><div class="s">average${on ? " of finished blocks" : ""}</div></div>
+    </div>
+    <section class="card"><div class="card-head"><h2>Points per block</h2></div><div class="bchart" id="pbars"><svg role="img" aria-label="Points per block"></svg><div class="tip"></div></div></section>
+    <section class="card"><div class="card-head"><h2>Members</h2><span class="muted" style="font-size:12.5px">${mem.length ? "points per block" : ""}</span></div>
+      ${mem.length ? `<div class="scroll"><table><thead><tr><th class="l">Player</th><th>Points</th>${ks.map(j => `<th>${j === k && on ? "Now" : "#" + j}</th>`).join("")}<th>Best</th></tr></thead><tbody>${
+        mem.map(p => { const bb = bestBlock(p), me = meLive.get(p.uid); return `<tr class="click ${p.uid === panelUid ? "hl" : ""}" data-u="${esc(p.uid)}" title="Open ${esc(p.name)}"><td class="l"><div class="who">${avatar(p)}<div><span class="n">${esc(p.name)}</span>${me ? chip(me.status, me.lastT) : ""}<small>${me && me.status === "wait" ? `<span class="wait">waiting for data</span> · ${upd(me.lastT)}` : me && me.status === "on" ? perMin(me.r) + " · final ≈ " + fmt(me.proj) : p.gain_t ? "last points " + dur(S.updated - p.gain_t) + " ago" : "no points yet"}</small></div></div></td>
+          <td><b>${fmt(p.pts)}</b></td>${ks.map(j => `<td class="${j === k && on ? "livev" : ""}">${j === k && me ? blockCell(me) : plus(got(p, j))}</td>`).join("")}<td>${bb ? fmt(bb[1]) : "–"}</td></tr>`; }).join("")}</tbody></table></div>`
+        : `<p class="explain">Players are read for the top ${S.detail} leagues only.</p>`}
+    </section>`;
+  sheet.querySelector(".close").onclick = closePanel;
+  sheet.querySelectorAll("tr.click[data-u]").forEach(tr => tr.onclick = () => openPlayer(tr.dataset.u, id));
+  sheet.scrollTop = top;
+  drawBars(sheet.querySelector("#pbars"), x.b, on ? k : null);
+}
+/* points per block as bars (block `live` highlighted); extra(j) adds tooltip lines */
+function drawBars(box, vals, live, extra) {
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  const W = svg.clientWidth || 700, H = 180, m = { l: 48, r: 8, t: 8, b: 22 }, n = Math.max(1, vals.length);
+  const hi = Math.max(1, ...vals.map(v => v || 0)) * 1.08, bw = (W - m.l - m.r) / n;
+  let g = "";
+  for (let i = 0; i <= 3; i++) { const v = hi * i / 3, y = H - m.b - v / hi * (H - m.t - m.b); g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="axis" x="${m.l - 6}" y="${y + 4}" text-anchor="end">${short(v)}</text>`; }
+  vals.forEach((v, i) => { const h = (v || 0) / hi * (H - m.t - m.b);
+    g += `<rect x="${(m.l + i * bw + bw * 0.15).toFixed(1)}" width="${Math.max(1, bw * 0.7).toFixed(1)}" y="${(H - m.b - h).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${v == null ? "var(--grid)" : i + 1 === live ? "var(--live)" : "var(--accent)"}"/>`; });
+  const step = Math.max(1, Math.ceil(n / (W < 500 ? 6 : 14)));
+  for (let i = 0; i < n; i += step) g += `<text class="axis" x="${(m.l + (i + 0.5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="middle">#${i + 1}</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  svg.onpointermove = e => {
+    const r = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - r.left) * W / r.width - m.l) / bw);
+    if (i < 0 || i >= n) { tip.style.display = "none"; return; }
+    tip.innerHTML = `<b>Block ${i + 1}</b> · ${day(bStart(i + 1))} ${hm(bStart(i + 1))}<br>${vals[i] == null ? "not tracked yet" : "+" + fmt(vals[i]) + " points" + (i + 1 === live ? " so far" : "")}${extra ? extra(i + 1) : ""}`;
+    tip.style.display = "block"; tip.style.left = Math.max(0, Math.min((m.l + (i + 1) * bw) * r.width / W + 6, r.width - tip.offsetWidth - 4)) + "px"; tip.style.top = "6px";
+  };
+  svg.onpointerleave = () => tip.style.display = "none";
+}
+function closePanel() {
+  panelId = null; panelUid = null; panelMode = "league"; document.getElementById("panel").classList.remove("on"); document.body.style.overflow = "";
+  history.replaceState(null, "", location.pathname + location.search);
+}
+document.querySelector("#panel .shade").onclick = closePanel;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && panelId) closePanel(); });
+
+window.addEventListener("resize", () => { if (S) { renderRace(); renderRateChart(); } });
+load().then(() => { if (!S) return; const m = location.hash.match(/^#l=(.+)$/), q = location.hash.match(/^#p=(.+)$/);
+  if (q) { const [l, u] = decodeURIComponent(q[1]).split("|"); openPlayer(u, l); } else if (m) openPanel(decodeURIComponent(m[1])); });
+setInterval(load, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
